@@ -67,6 +67,68 @@ export interface CalculatedRoute {
   isCompletelySafe?: boolean;
 }
 
+export type TravelMode = 'driving' | 'motorcycle' | 'cycling' | 'walking';
+
+export const TRAVEL_MODE_META: Record<
+  TravelMode,
+  {
+    label: string;
+    shortLabel: string;
+    mapboxProfile: 'driving' | 'cycling' | 'walking';
+    durationMultiplier: number;
+    navZoom: number;
+    navPitch: number;
+    arrivalMeters: number;
+    offRouteMeters: number;
+    stepAdvanceMeters: number;
+  }
+> = {
+  driving: {
+    label: 'De carro',
+    shortLabel: 'Carro',
+    mapboxProfile: 'driving',
+    durationMultiplier: 1,
+    navZoom: 17.0,
+    navPitch: 48,
+    arrivalMeters: 35,
+    offRouteMeters: 85,
+    stepAdvanceMeters: 35,
+  },
+  motorcycle: {
+    label: 'De moto',
+    shortLabel: 'Moto',
+    mapboxProfile: 'driving',
+    durationMultiplier: 0.85,
+    navZoom: 17.2,
+    navPitch: 48,
+    arrivalMeters: 35,
+    offRouteMeters: 85,
+    stepAdvanceMeters: 35,
+  },
+  cycling: {
+    label: 'De bicicleta',
+    shortLabel: 'Bike',
+    mapboxProfile: 'cycling',
+    durationMultiplier: 1,
+    navZoom: 17.5,
+    navPitch: 45,
+    arrivalMeters: 30,
+    offRouteMeters: 65,
+    stepAdvanceMeters: 28,
+  },
+  walking: {
+    label: 'A pé',
+    shortLabel: 'A pé',
+    mapboxProfile: 'walking',
+    durationMultiplier: 1,
+    navZoom: 18.1,
+    navPitch: 40,
+    arrivalMeters: 22,
+    offRouteMeters: 50,
+    stepAdvanceMeters: 20,
+  },
+};
+
 export interface NavigationProgress {
   currentStepIndex: number;
   distanceToNextTurnMeters: number;
@@ -337,24 +399,30 @@ export async function fetchSafeRoutes(
   origin: Coordinates,
   dest: Coordinates,
   reports: RouteReport[],
-  mapboxToken: string
+  mapboxToken: string,
+  travelMode: TravelMode = 'driving'
 ): Promise<CalculatedRoute[]> {
   if (!mapboxToken) {
     throw new Error('Token do Mapbox não configurado.');
   }
 
+  const modeMeta = TRAVEL_MODE_META[travelMode];
+  const profile = modeMeta.mapboxProfile;
+  const durationFactor = modeMeta.durationMultiplier;
+
   const queryParams = `alternatives=true&geometries=geojson&overview=full&steps=true&language=pt-BR&access_token=${mapboxToken}`;
-  const urlDirect = `https://api.mapbox.com/directions/v5/mapbox/driving/${origin.lng},${origin.lat};${dest.lng},${dest.lat}?${queryParams}`;
+  const urlDirect = `https://api.mapbox.com/directions/v5/mapbox/${profile}/${origin.lng},${origin.lat};${dest.lng},${dest.lat}?${queryParams}`;
 
   const dx = dest.lng - origin.lng;
   const dy = dest.lat - origin.lat;
   const length = Math.sqrt(dx * dx + dy * dy);
   const urls = [urlDirect];
 
-  if (length > 0.002) {
+  if (length > 0.0015) {
     const midLng = origin.lng + dx * 0.5;
     const midLat = origin.lat + dy * 0.5;
-    const radius = Math.max(0.004, length * 0.4);
+    const minRadius = travelMode === 'walking' ? 0.0015 : 0.004;
+    const radius = Math.max(minRadius, length * 0.4);
     const baseAngle = Math.atan2(dy, dx);
     const angles = [baseAngle + Math.PI / 2, baseAngle - Math.PI / 2];
 
@@ -362,7 +430,7 @@ export async function fetchSafeRoutes(
       const wpLng = midLng + Math.cos(angle) * radius;
       const wpLat = midLat + Math.sin(angle) * radius;
       urls.push(
-        `https://api.mapbox.com/directions/v5/mapbox/driving/${origin.lng},${origin.lat};${wpLng},${wpLat};${dest.lng},${dest.lat}?${queryParams}`
+        `https://api.mapbox.com/directions/v5/mapbox/${profile}/${origin.lng},${origin.lat};${wpLng},${wpLat};${dest.lng},${dest.lat}?${queryParams}`
       );
     }
   }
@@ -414,11 +482,16 @@ export async function fetchSafeRoutes(
       }
     }
 
+    const scaledSteps = extractRouteSteps(route).map((s) => ({
+      ...s,
+      duration: s.duration * durationFactor,
+    }));
+
     return {
-      duration: route.duration,
+      duration: route.duration * durationFactor,
       distance: route.distance,
       geometry: route.geometry,
-      steps: extractRouteSteps(route),
+      steps: scaledSteps,
       riskScore,
       incidentsOnRoute: encounteredReports.size,
     };
@@ -495,8 +568,10 @@ export function formatArrivalTime(remainingSeconds: number): string {
 export function getNavigationProgress(
   userLocation: Coordinates,
   route: CalculatedRoute,
-  previousStepIndex: number
+  previousStepIndex: number,
+  travelMode: TravelMode = 'driving'
 ): NavigationProgress {
+  const modeMeta = TRAVEL_MODE_META[travelMode];
   const coords = route.geometry.coordinates;
   const steps = route.steps || [];
 
@@ -511,7 +586,7 @@ export function getNavigationProgress(
       ) * 1000
     : 0;
 
-  // Minimum distance to route polyline (off-route detection > 85m)
+  // Minimum distance to route polyline (off-route detection scaled to travel mode)
   let minDistToRouteMeters = Infinity;
   for (let i = 0; i < coords.length; i += 2) {
     const d =
@@ -524,8 +599,8 @@ export function getNavigationProgress(
     if (d < minDistToRouteMeters) minDistToRouteMeters = d;
   }
 
-  const hasArrived = distToDestMeters <= 35;
-  const isOffRoute = !hasArrived && minDistToRouteMeters > 85;
+  const hasArrived = distToDestMeters <= modeMeta.arrivalMeters;
+  const isOffRoute = !hasArrived && minDistToRouteMeters > modeMeta.offRouteMeters;
 
   if (steps.length === 0) {
     return {
@@ -538,7 +613,7 @@ export function getNavigationProgress(
     };
   }
 
-  // Advance step index when user passes close (< 35m) to the upcoming step maneuver
+  // Advance step index when user passes close to the upcoming step maneuver
   let nextStepIdx = Math.min(
     Math.max(1, previousStepIndex),
     steps.length - 1
@@ -555,7 +630,7 @@ export function getNavigationProgress(
         target.location[0]
       ) * 1000;
 
-    if (distToManeuver <= 35) {
+    if (distToManeuver <= modeMeta.stepAdvanceMeters) {
       nextStepIdx = Math.min(nextStepIdx + 1, steps.length - 1);
     } else {
       // Also check if user jumped further ahead along the route
@@ -567,7 +642,7 @@ export function getNavigationProgress(
             steps[idx].location[1],
             steps[idx].location[0]
           ) * 1000;
-        if (dFuture <= 35) {
+        if (dFuture <= modeMeta.stepAdvanceMeters) {
           nextStepIdx = Math.min(idx + 1, steps.length - 1);
         }
       }

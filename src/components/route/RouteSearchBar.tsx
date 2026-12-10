@@ -1,21 +1,33 @@
 import React, { useRef } from 'react';
-import { MapPin, Search, X, Loader2 } from 'lucide-react';
-import { SearchSuggestion } from '../../utils/routeUtils';
+import { Loader2, MapPin, Search, X } from 'lucide-react';
+import { SearchSuggestion, TravelMode } from '../../utils/routeUtils';
+import { TravelModeIcon } from './TravelModeIcon';
 
 interface RouteSearchBarProps {
   searchQuery: string;
   searchResults: SearchSuggestion[];
   isSearching?: boolean;
+  travelMode: TravelMode;
+  onTravelModeChange: (mode: TravelMode) => void;
   onSearchChange: (value: string) => void;
   onClear: () => void;
   onSelectResult: (result: SearchSuggestion) => void;
   onDismissResults: () => void;
 }
 
+const TRAVEL_MODES: { id: TravelMode; label: string }[] = [
+  { id: 'driving', label: 'Carro' },
+  { id: 'motorcycle', label: 'Moto' },
+  { id: 'cycling', label: 'Bike' },
+  { id: 'walking', label: 'A pé' },
+];
+
 export function RouteSearchBar({
   searchQuery,
   searchResults,
   isSearching = false,
+  travelMode,
+  onTravelModeChange,
   onSearchChange,
   onClear,
   onSelectResult,
@@ -59,6 +71,36 @@ export function RouteSearchBar({
           </button>
         )}
       </div>
+
+      {/* Compact Travel Mode Selector (Carro / Moto / Bike / A pé) */}
+      {searchResults.length === 0 && (
+        <div
+          role="radiogroup"
+          aria-label="Meio de locomoção"
+          className="relative z-20 mt-2 grid grid-cols-4 gap-1 bg-slate-950/90 backdrop-blur-md border border-slate-700/70 rounded-xl p-1 shadow-lg"
+        >
+          {TRAVEL_MODES.map(({ id, label }) => {
+            const isActive = travelMode === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={isActive}
+                onClick={() => onTravelModeChange(id)}
+                className={`h-10 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer whitespace-nowrap px-1 ${
+                  isActive
+                    ? 'bg-blue-600 text-white shadow-md shadow-blue-950/50'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
+                }`}
+              >
+                <TravelModeIcon mode={id} size={14} className="shrink-0" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {searchResults.length > 0 && (
         <>

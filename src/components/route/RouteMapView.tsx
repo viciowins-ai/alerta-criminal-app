@@ -16,6 +16,8 @@ import {
   NormalizedReportType,
   RiskZone,
   RouteReport,
+  TRAVEL_MODE_META,
+  TravelMode,
   getReportLabel,
   normalizeReportType,
 } from '../../utils/routeUtils';
@@ -83,6 +85,7 @@ interface RouteMapViewProps {
   reports: RouteReport[];
   riskZones: RiskZone[];
   isNavigating?: boolean;
+  travelMode?: TravelMode;
   userBearing?: number;
   followUser?: boolean;
   onUserMapInteraction?: () => void;
@@ -101,6 +104,7 @@ export function RouteMapView({
   reports,
   riskZones,
   isNavigating = false,
+  travelMode = 'driving',
   userBearing = 0,
   followUser = true,
   onUserMapInteraction,
@@ -124,15 +128,16 @@ export function RouteMapView({
   // Smoothly track user location and heading in 3D perspective during active navigation
   useEffect(() => {
     if (!isNavigating || !followUser || !userLocation || !mapRef.current) return;
+    const modeMeta = TRAVEL_MODE_META[travelMode];
     mapRef.current.easeTo({
       center: [userLocation.lng, userLocation.lat],
-      zoom: 17.2,
-      pitch: 48,
+      zoom: modeMeta.navZoom,
+      pitch: modeMeta.navPitch,
       bearing: userBearing,
       duration: 650,
       essential: true,
     });
-  }, [isNavigating, followUser, userLocation, userBearing, mapRef]);
+  }, [isNavigating, travelMode, followUser, userLocation, userBearing, mapRef]);
 
   const heatmapData = useMemo(() => {
     const features = riskZones
@@ -415,7 +420,7 @@ export function RouteMapView({
       {activeReport && (
         <div
           className={`absolute ${
-            isNavigating ? 'top-[108px]' : 'top-[68px]'
+            isNavigating ? 'top-[108px]' : 'top-[122px]'
           } left-3 right-3 z-20 bg-slate-950/95 backdrop-blur-md border border-slate-700/80 rounded-xl px-3.5 py-2.5 shadow-xl flex items-center justify-between gap-3`}
         >
           <div className="min-w-0 flex-1">

@@ -9,18 +9,22 @@ import {
 } from 'lucide-react';
 import {
   CalculatedRoute,
+  TRAVEL_MODE_META,
+  TravelMode,
   formatArrivalTime,
   formatMetersShort,
   formatRouteDistance,
   formatRouteDuration,
   getRouteRiskMeta,
 } from '../../utils/routeUtils';
+import { TravelModeIcon } from './TravelModeIcon';
 
 interface RouteSummarySheetProps {
   routes: CalculatedRoute[];
   selectedRouteIndex: number;
   isExpanded: boolean;
   isNavigating: boolean;
+  travelMode: TravelMode;
   remainingDistanceMeters?: number;
   remainingDurationSeconds?: number;
   hasArrived?: boolean;
@@ -35,6 +39,7 @@ export function RouteSummarySheet({
   selectedRouteIndex,
   isExpanded,
   isNavigating,
+  travelMode,
   remainingDistanceMeters,
   remainingDurationSeconds,
   hasArrived = false,
@@ -47,6 +52,7 @@ export function RouteSummarySheet({
 
   const selectedRoute = routes[selectedRouteIndex] || routes[0];
   const riskMeta = getRouteRiskMeta(selectedRoute.incidentsOnRoute);
+  const modeMeta = TRAVEL_MODE_META[travelMode];
 
   const getRouteLabel = (idx: number) =>
     idx === 0 ? 'Rota Segura' : `Alternativa ${idx + 1}`;
@@ -88,6 +94,13 @@ export function RouteSummarySheet({
               )}
             </div>
             <p className="text-xs text-slate-300 truncate mt-0.5 flex items-center gap-1.5">
+              <TravelModeIcon
+                mode={travelMode}
+                size={13}
+                className="text-blue-400 shrink-0"
+              />
+              <span className="text-slate-200 font-medium">{modeMeta.shortLabel}</span>
+              <span className="text-slate-500">·</span>
               <span className={`font-semibold ${getRouteAccentColor(selectedRouteIndex)}`}>
                 {getRouteLabel(selectedRouteIndex)}
               </span>
@@ -281,8 +294,8 @@ export function RouteSummarySheet({
             onClick={onStartNavigation}
             className="w-full h-11 bg-blue-600 hover:bg-blue-500 active:scale-[0.99] text-white text-sm font-semibold rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg shadow-blue-950/50 cursor-pointer whitespace-nowrap"
           >
-            <Navigation size={17} />
-            <span>Iniciar Navegação</span>
+            <TravelModeIcon mode={travelMode} size={17} />
+            <span>Iniciar Navegação · {modeMeta.shortLabel}</span>
           </button>
         </div>
       )}

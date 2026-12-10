@@ -30,6 +30,8 @@ import {
   RiskZone,
   RouteReport,
   SearchSuggestion,
+  TRAVEL_MODE_META,
+  TravelMode,
   calculateBearing,
   fetchSafeRoutes,
   findNearbyUpcomingAlert,
@@ -85,6 +87,7 @@ export function RoutePage() {
   const [userGroupIds, setUserGroupIds] = useState<string[]>([]);
 
   // In-app turn-by-turn navigation state
+  const [travelMode, setTravelMode] = useState<TravelMode>('driving');
   const [isNavigating, setIsNavigating] = useState(false);
   const [followUser, setFollowUser] = useState(true);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
@@ -246,7 +249,7 @@ export function RoutePage() {
       if (!bounds) return;
 
       mapRef.current.fitBounds(bounds, {
-        padding: { top: 120, bottom: 64, left: 44, right: 72 },
+        padding: { top: 144, bottom: 64, left: 44, right: 72 },
         pitch: 0,
         bearing: 0,
         duration: 850,
@@ -256,7 +259,7 @@ export function RoutePage() {
   );
 
   const calculateRoutes = useCallback(
-    async (dest: Coordinates) => {
+    async (dest: Coordinates, modeOverride?: TravelMode) => {
       if (!userLocation) {
         setGeoError('Localização de origem não encontrada. Aguarde o GPS.');
         setTimeout(() => setGeoError(null), 5000);
@@ -267,13 +270,15 @@ export function RoutePage() {
         return;
       }
 
+      const modeToUse = modeOverride ?? travelMode;
       setIsCalculating(true);
       try {
         const finalRoutes = await fetchSafeRoutes(
           userLocation,
           dest,
           reports,
-          MAPBOX_TOKEN
+          MAPBOX_TOKEN,
+          modeToUse
         );
 
         if (finalRoutes.length > 0) {
@@ -299,7 +304,7 @@ export function RoutePage() {
         setIsCalculating(false);
       }
     },
-    [userLocation, reports, fitRouteBounds]
+    [userLocation, reports, travelMode, fitRouteBounds]
   );
 
   // Live Turn-by-Turn Navigation Progress, Voice Guidance & Off-route Rerouting
@@ -311,7 +316,8 @@ export function RoutePage() {
     const progress = getNavigationProgress(
       userLocation,
       activeRoute,
-      currentStepIndex
+      currentStepIndex,
+      travelMode
     );
     setNavProgress(progress);
 
@@ -359,7 +365,8 @@ export function RoutePage() {
         userLocation,
         { lat: destination.lat, lng: destination.lng },
         reports,
-        MAPBOX_TOKEN
+        MAPBOX_TOKEN,
+        travelMode
       )
         .then((updatedRoutes) => {
           if (updatedRoutes.length > 0) {
@@ -384,6 +391,7 @@ export function RoutePage() {
     }
   }, [
     isNavigating,
+    travelMode,
     userLocation,
     routes,
     selectedRouteIndex,
@@ -552,6 +560,14 @@ export function RoutePage() {
     fitRouteBounds(routes, idx);
   };
 
+  const handleTravelModeChange = (nextMode: TravelMode) => {
+    if (nextMode === travelMode) return;
+    setTravelMode(nextMode);
+    if (destination) {
+      calculateRoutes({ lat: destination.lat, lng: destination.lng }, nextMode);
+    }
+  };
+
   const handleStartNavigation = () => {
     const activeRoute = routes[selectedRouteIndex];
     if (!activeRoute) return;
@@ -568,18 +584,19 @@ export function RoutePage() {
         calculateBearing(userLocation, { lat: lookAhead[1], lng: lookAhead[0] })
       );
       setNavProgress(
-        getNavigationProgress(userLocation, activeRoute, initialStepIdx)
+        getNavigationProgress(userLocation, activeRoute, initialStepIdx, travelMode)
       );
     }
 
     setFollowUser(true);
     setIsNavigating(true);
 
+    const modeLabel = TRAVEL_MODE_META[travelMode].label.toLowerCase();
     const firstInstruction =
       activeRoute.steps[initialStepIdx]?.instruction ||
       'Siga pela rota segura indicada no mapa.';
     speakNavigationInstruction(
-      `Navegação iniciada. ${firstInstruction}`,
+      `Navegação ${modeLabel} iniciada. ${firstInstruction}`,
       voiceEnabled
     );
 
@@ -615,10 +632,11 @@ export function RoutePage() {
       setFollowUser(true);
     }
     if (userLocation && mapRef.current) {
+      const modeMeta = TRAVEL_MODE_META[travelMode];
       mapRef.current.easeTo({
         center: [userLocation.lng, userLocation.lat],
-        zoom: isNavigating ? 17.2 : 15,
-        pitch: isNavigating ? 48 : 0,
+        zoom: isNavigating ? modeMeta.navZoom : 15,
+        pitch: isNavigating ? modeMeta.navPitch : 0,
         bearing: isNavigating ? userBearing : 0,
         duration: 900,
         essential: true,
@@ -662,6 +680,8 @@ export function RoutePage() {
             searchQuery={searchQuery}
             searchResults={searchResults}
             isSearching={isSearching}
+            travelMode={travelMode}
+            onTravelModeChange={handleTravelModeChange}
             onSearchChange={(val) => {
               setSearchQuery(val);
               if (val === '') {
@@ -677,7 +697,7 @@ export function RoutePage() {
         {geoError && (
           <div
             className={`absolute ${
-              isNavigating ? 'top-[108px]' : 'top-[72px]'
+              isNavigating ? 'top-[108px]' : 'top-[122px]'
             } left-3 right-3 z-30 bg-red-950/95 border border-red-500/60 text-red-200 px-3.5 py-2.5 rounded-xl shadow-lg flex items-center gap-2.5`}
           >
             <AlertTriangle size={18} className="text-red-400 shrink-0" />
@@ -697,6 +717,7 @@ export function RoutePage() {
           reports={reports}
           riskZones={riskZones}
           isNavigating={isNavigating}
+          travelMode={travelMode}
           userBearing={userBearing}
           followUser={followUser}
           onUserMapInteraction={() => setFollowUser(false)}
@@ -744,6 +765,7 @@ export function RoutePage() {
         selectedRouteIndex={selectedRouteIndex}
         isExpanded={isSheetExpanded}
         isNavigating={isNavigating}
+        travelMode={travelMode}
         remainingDistanceMeters={navProgress?.remainingDistanceMeters}
         remainingDurationSeconds={navProgress?.remainingDurationSeconds}
         hasArrived={Boolean(navProgress?.hasArrived)}
