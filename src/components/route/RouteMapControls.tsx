@@ -24,7 +24,7 @@ export function RouteMapControls({
 }: RouteMapControlsProps) {
   const bottomOffsetClass = hasRoutes
     ? 'bottom-3'
-    : 'bottom-[calc(6.25rem+env(safe-area-inset-bottom))]';
+    : 'bottom-[calc(1.25rem+env(safe-area-inset-bottom))]';
 
   return (
     <>

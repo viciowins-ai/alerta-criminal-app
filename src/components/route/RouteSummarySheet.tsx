@@ -76,7 +76,7 @@ export function RouteSummarySheet({
     return (
       <section
         aria-label="Navegação ativa"
-        className="bg-slate-900/95 backdrop-blur-xl rounded-t-3xl shadow-[0_-10px_40px_rgba(0,0,0,0.45)] border-t border-slate-700/80 z-30 shrink-0 px-4 pt-3 pb-[calc(6.25rem+env(safe-area-inset-bottom))] transition-all duration-200"
+        className="bg-slate-900/95 backdrop-blur-xl rounded-t-3xl shadow-[0_-10px_40px_rgba(0,0,0,0.45)] border-t border-slate-700/80 z-30 shrink-0 px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] transition-all duration-200"
       >
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
@@ -129,7 +129,7 @@ export function RouteSummarySheet({
   return (
     <section
       aria-label="Resumo e seleção de rotas"
-      className="bg-slate-900/95 backdrop-blur-xl rounded-t-3xl shadow-[0_-10px_40px_rgba(0,0,0,0.45)] border-t border-slate-700/80 z-30 shrink-0 px-4 pt-2 pb-[calc(6.25rem+env(safe-area-inset-bottom))] transition-all duration-200"
+      className="bg-slate-900/95 backdrop-blur-xl rounded-t-3xl shadow-[0_-10px_40px_rgba(0,0,0,0.45)] border-t border-slate-700/80 z-30 shrink-0 px-4 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))] transition-all duration-200"
     >
       {/* Drag Handle & Collapse/Expand Toggle Row */}
       <div className="flex items-center justify-between mb-2">

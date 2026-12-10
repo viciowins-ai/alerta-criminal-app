@@ -14,7 +14,7 @@ export function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
   const isMapPage = location.pathname === '/' || location.pathname === '/route';
-  const hideBottomNav = ['/login', '/dashboard', '/report'].includes(location.pathname);
+  const hideBottomNav = ['/login', '/dashboard', '/report', '/route'].includes(location.pathname);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
 
   useEffect(() => {
@@ -38,7 +38,7 @@ export function Layout() {
           <span>{t('common.offlineNotice', 'Você está offline. O app continua funcionando com dados salvos.')}</span>
         </div>
       )}
-      <main className={`flex-1 relative ${isMapPage ? 'overflow-hidden' : 'overflow-y-auto'} ${hideBottomNav ? 'pb-safe' : isMapPage ? '' : 'pb-24'}`}>
+      <main className={`flex-1 relative ${isMapPage ? 'overflow-hidden' : 'overflow-y-auto'} ${isMapPage ? '' : hideBottomNav ? 'pb-safe' : 'pb-24'}`}>
         <Outlet />
       </main>
       
