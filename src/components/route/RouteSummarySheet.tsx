@@ -144,8 +144,14 @@ export function RouteSummarySheet({
             </p>
           </div>
 
-          {/* Horizontal Route Alternatives Strip */}
-          <div className="flex gap-2.5 overflow-x-auto pb-1 snap-x -mx-4 px-4">
+          {/* Route Alternatives Selector */}
+          <div
+            className={
+              routes.length <= 3
+                ? 'grid grid-cols-3 gap-2'
+                : 'flex gap-2 overflow-x-auto pb-1 snap-x -mx-4 px-4'
+            }
+          >
             {routes.map((route, idx) => {
               const isSelected = selectedRouteIndex === idx;
               const borderColor =
@@ -160,25 +166,27 @@ export function RouteSummarySheet({
                   key={idx}
                   type="button"
                   onClick={() => onSelectRoute(idx)}
-                  className={`shrink-0 py-2 px-3 rounded-xl border snap-start transition-all flex flex-col items-start text-left min-w-[134px] cursor-pointer ${
+                  className={`${
+                    routes.length > 3 ? 'shrink-0 min-w-[120px] snap-start' : 'min-w-0'
+                  } py-2 px-2 rounded-xl border transition-all flex flex-col items-start text-left cursor-pointer ${
                     isSelected
                       ? borderColor
                       : 'border-slate-700/80 bg-slate-800/70 hover:bg-slate-800'
                   }`}
                 >
                   <span
-                    className={`text-xs font-bold whitespace-nowrap ${
+                    className={`text-[11px] font-bold truncate w-full ${
                       isSelected ? getRouteAccentColor(idx) : 'text-slate-200'
                     }`}
                   >
                     {getRouteLabel(idx)}
                   </span>
-                  <span className="text-xs text-slate-300 tabular-nums whitespace-nowrap mt-0.5">
+                  <span className="text-[10.5px] text-slate-300 tabular-nums whitespace-nowrap mt-0.5 truncate w-full">
                     {formatRouteDuration(route.duration)} ·{' '}
                     {formatRouteDistance(route.distance)}
                   </span>
                   <span
-                    className={`text-[11px] tabular-nums whitespace-nowrap mt-1 flex items-center gap-1 ${
+                    className={`text-[10.5px] tabular-nums whitespace-nowrap mt-1 flex items-center gap-1 ${
                       route.incidentsOnRoute > 0
                         ? 'text-amber-400'
                         : 'text-emerald-400'
@@ -186,13 +194,13 @@ export function RouteSummarySheet({
                   >
                     {route.incidentsOnRoute > 0 ? (
                       <>
-                        <AlertTriangle size={11} />
+                        <AlertTriangle size={10} className="shrink-0" />
                         {route.incidentsOnRoute} alertas
                       </>
                     ) : (
                       <>
-                        <ShieldCheck size={11} />
-                        Rota limpa
+                        <ShieldCheck size={10} className="shrink-0" />
+                        Limpa
                       </>
                     )}
                   </span>
@@ -205,8 +213,8 @@ export function RouteSummarySheet({
           {selectedRoute.incidentsOnRoute > 0 && (
             <div className="flex items-center gap-2 text-xs text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-2">
               <AlertTriangle size={15} className="text-amber-400 shrink-0" />
-              <p className="leading-snug truncate">
-                {selectedRoute.incidentsOnRoute} alerta(s) próximos a este trajeto. Mantenha atenção.
+              <p className="leading-snug">
+                {selectedRoute.incidentsOnRoute} alerta(s) próximos a este trajeto. Redobre a atenção.
               </p>
             </div>
           )}

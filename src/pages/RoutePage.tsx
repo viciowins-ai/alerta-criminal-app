@@ -211,7 +211,7 @@ export function RoutePage() {
       if (!bounds) return;
 
       mapRef.current.fitBounds(bounds, {
-        padding: { top: 76, bottom: 56, left: 40, right: 64 },
+        padding: { top: 120, bottom: 64, left: 44, right: 72 },
         duration: 850,
       });
     },

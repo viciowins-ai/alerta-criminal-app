@@ -24,8 +24,8 @@ export function RouteSearchBar({
   const inputRef = useRef<HTMLInputElement>(null);
 
   return (
-    <div className="absolute top-3 left-3 right-3 z-20">
-      <div className="bg-slate-950/90 backdrop-blur-md rounded-2xl shadow-xl border border-slate-700/70 flex items-center pl-3.5 pr-1 h-12 relative">
+    <div className="absolute top-3 left-3 right-3 z-30">
+      <div className="bg-slate-950/90 backdrop-blur-md rounded-2xl shadow-xl border border-slate-700/70 flex items-center pl-3.5 pr-1 h-12 relative z-30">
         <MapPin size={18} className="text-blue-400 shrink-0 mr-2.5" />
         <input
           ref={inputRef}
@@ -63,11 +63,11 @@ export function RouteSearchBar({
       {searchResults.length > 0 && (
         <>
           <div
-            className="fixed inset-0 z-10"
+            className="fixed inset-0 z-20"
             onClick={onDismissResults}
             aria-hidden="true"
           />
-          <div className="relative z-20 mt-2 bg-slate-950/95 backdrop-blur-xl border border-slate-700/70 rounded-2xl shadow-2xl overflow-hidden max-h-60 overflow-y-auto divide-y divide-slate-800/80">
+          <div className="relative z-30 mt-2 bg-slate-950/95 backdrop-blur-xl border border-slate-700/70 rounded-2xl shadow-2xl overflow-hidden max-h-60 overflow-y-auto divide-y divide-slate-800/80">
             {searchResults.map((result) => (
               <button
                 key={result.id}

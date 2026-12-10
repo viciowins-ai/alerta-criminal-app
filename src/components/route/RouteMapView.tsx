@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Map, { Source, Layer, Marker, MapRef } from 'react-map-gl/mapbox';
-import { AlertCircle, MapPin } from 'lucide-react';
+import { AlertCircle, MapPin, X } from 'lucide-react';
 import {
   CalculatedRoute,
   Coordinates,
@@ -11,16 +11,15 @@ import {
 } from '../../utils/routeUtils';
 
 const colorStyles: Record<string, string> = {
-  roubo:
-    'border-red-400 text-red-400 shadow-[0_0_15px_rgba(248,113,113,0.6)]',
+  roubo: 'border-red-500 text-red-400 bg-slate-950 shadow-md shadow-red-950/50',
   suspeito:
-    'border-orange-400 text-orange-400 shadow-[0_0_15px_rgba(251,146,60,0.6)]',
+    'border-orange-400 text-orange-400 bg-slate-950 shadow-md shadow-orange-950/40',
   vandalismo:
-    'border-yellow-400 text-yellow-400 shadow-[0_0_15px_rgba(250,204,21,0.6)]',
+    'border-yellow-400 text-yellow-400 bg-slate-950 shadow-md shadow-yellow-950/40',
   zeladoria:
-    'border-cyan-400 text-cyan-400 shadow-[0_0_15px_rgba(34,211,238,0.6)]',
+    'border-cyan-400 text-cyan-400 bg-slate-950 shadow-md shadow-cyan-950/40',
   outro:
-    'border-slate-400 text-slate-400 shadow-[0_0_15px_rgba(148,163,184,0.6)]',
+    'border-slate-400 text-slate-300 bg-slate-950 shadow-md shadow-black/40',
 };
 
 interface RouteMapViewProps {
@@ -51,6 +50,7 @@ export function RouteMapView({
   onMapTap,
 }: RouteMapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [activeReport, setActiveReport] = useState<RouteReport | null>(null);
 
   // Keep Mapbox canvas perfectly sized whenever the bottom sheet expands or collapses
   useEffect(() => {
@@ -95,35 +95,40 @@ export function RouteMapView({
         let scaleClass = 'hover:scale-110';
 
         if (ageInHours > 24) {
-          opacityClass = 'opacity-40 grayscale';
+          opacityClass = 'opacity-50 grayscale';
           scaleClass = 'scale-90 hover:scale-100';
         } else if (ageInHours > 2) {
-          opacityClass = 'opacity-80';
+          opacityClass = 'opacity-85';
         }
+
+        const isSelected = activeReport?.id === report.id;
 
         return (
           <Marker
             key={report.id}
             longitude={report.location!.lng}
             latitude={report.location!.lat}
-            anchor="bottom"
+            anchor="center"
+            style={{ zIndex: isSelected ? 8 : 2 }}
           >
-            <div
-              className={`flex flex-col items-center cursor-pointer transition-all duration-300 ${scaleClass} ${opacityClass}`}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setActiveReport(isSelected ? null : report);
+              }}
+              className={`w-7 h-7 rounded-full border-2 flex items-center justify-center cursor-pointer transition-transform duration-200 ${colorClass} ${scaleClass} ${opacityClass} ${
+                isSelected ? 'ring-2 ring-white scale-110' : ''
+              }`}
+              title={getReportLabel(report.type)}
+              aria-label={getReportLabel(report.type)}
             >
-              <div
-                className={`w-9 h-9 bg-slate-900 rounded-full border-2 flex items-center justify-center ${colorClass}`}
-              >
-                <AlertCircle size={16} />
-              </div>
-              <span className="mt-1 text-[10px] font-medium text-slate-200 drop-shadow-md bg-slate-950/90 px-1.5 py-0.5 rounded border border-slate-700/80 whitespace-nowrap">
-                {getReportLabel(report.type)}
-              </span>
-            </div>
+              <AlertCircle size={13} />
+            </button>
           </Marker>
         );
       });
-  }, [reports]);
+  }, [reports, activeReport]);
 
   const alternativeRoutesGeoJson = useMemo(() => {
     const features = routes
@@ -152,7 +157,13 @@ export function RouteMapView({
           bearing: 0,
         }}
         onLoad={onMapLoad}
-        onClick={() => onMapTap?.()}
+        onClick={() => {
+          if (activeReport) {
+            setActiveReport(null);
+            return;
+          }
+          onMapTap?.();
+        }}
         mapStyle="mapbox://styles/mapbox/streets-v12"
         mapboxAccessToken={mapboxToken}
         style={{ width: '100%', height: '100%' }}
@@ -165,6 +176,7 @@ export function RouteMapView({
             longitude={userLocation.lng}
             latitude={userLocation.lat}
             anchor="center"
+            style={{ zIndex: 6 }}
           >
             <div className="relative flex items-center justify-center">
               <div className="absolute w-10 h-10 bg-blue-500/30 rounded-full animate-ping" />
@@ -178,11 +190,11 @@ export function RouteMapView({
             longitude={destination.lng}
             latitude={destination.lat}
             anchor="bottom"
-            style={{ zIndex: 20 }}
+            style={{ zIndex: 9 }}
           >
             <div className="flex flex-col items-center">
-              <div className="w-10 h-10 bg-slate-950 rounded-full border-2 border-red-400 shadow-[0_0_16px_rgba(248,113,113,0.7)] flex items-center justify-center">
-                <MapPin size={20} className="text-red-400" />
+              <div className="w-9 h-9 bg-slate-950 rounded-full border-2 border-red-400 shadow-[0_0_14px_rgba(248,113,113,0.7)] flex items-center justify-center">
+                <MapPin size={18} className="text-red-400" />
               </div>
             </div>
           </Marker>
@@ -286,6 +298,30 @@ export function RouteMapView({
 
         {markers}
       </Map>
+
+      {/* Lightweight tapped incident info card */}
+      {activeReport && (
+        <div className="absolute top-[68px] left-3 right-3 z-20 bg-slate-950/95 backdrop-blur-md border border-slate-700/80 rounded-xl px-3.5 py-2.5 shadow-xl flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-bold text-white truncate">
+              {getReportLabel(activeReport.type)}
+            </p>
+            {activeReport.location?.address && (
+              <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                {activeReport.location.address}
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveReport(null)}
+            className="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-400 hover:text-white rounded-lg cursor-pointer shrink-0"
+            aria-label="Fechar aviso"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
     </div>
   );
 }
