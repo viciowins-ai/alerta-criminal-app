@@ -677,22 +677,24 @@ export function ComoUsarPage({ lang = "pt" }: { lang?: string }) {
               {t("tutorial.shareTitle")}
             </h2>
             <p
-              className="text-slate-400 leading-relaxed mb-5"
+              className="text-slate-400 leading-relaxed mb-5 [&_code]:inline-block [&_code]:max-w-full [&_code]:break-all [&_code]:bg-slate-800/90 [&_code]:text-emerald-400 [&_code]:px-2 [&_code]:py-0.5 [&_code]:rounded-md [&_code]:text-xs [&_code]:sm:text-sm [&_code]:font-mono"
               dangerouslySetInnerHTML={{ __html: t("tutorial.shareDesc") }}
             />
 
             {/* Quick Official Link Copy Card */}
-            <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
-              <div className="flex items-center gap-2 min-w-0 flex-1">
-                <span className="text-xs text-slate-400 shrink-0 font-medium">Link:</span>
+            <div className="bg-slate-950 p-3.5 sm:p-4 rounded-2xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md overflow-hidden">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 min-w-0 flex-1">
+                <span className="text-[11px] sm:text-xs text-slate-400 shrink-0 font-semibold uppercase sm:normal-case tracking-wider sm:tracking-normal">
+                  Link:
+                </span>
                 <a
                   href="https://alertacriminal.com.br/"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-mono text-sm sm:text-base text-emerald-400 font-bold hover:underline select-text break-words flex items-center gap-1.5"
+                  className="font-mono text-xs sm:text-sm text-emerald-400 font-bold hover:underline select-text min-w-0 inline-flex items-center gap-1.5 max-w-full"
                 >
-                  <span>https://alertacriminal.com.br/</span>
-                  <ExternalLink size={14} className="opacity-60 shrink-0" />
+                  <span className="break-all">https://alertacriminal.com.br/</span>
+                  <ExternalLink size={13} className="opacity-60 shrink-0" />
                 </a>
               </div>
               <button

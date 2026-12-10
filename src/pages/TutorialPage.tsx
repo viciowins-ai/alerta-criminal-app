@@ -748,22 +748,24 @@ export function TutorialPage() {
 
           {/* Cartão de Cópia Rápida do Link Oficial */}
           <div className="bg-slate-900/80 p-3 sm:p-4 rounded-2xl border border-slate-700/80 mb-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-950 p-3 rounded-xl border border-slate-800">
-              <div className="flex items-center gap-2 min-w-0 flex-1">
-                <span className="text-xs text-slate-400 shrink-0 font-medium">Link Oficial:</span>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-950 p-3 rounded-xl border border-slate-800 overflow-hidden">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 min-w-0 flex-1">
+                <span className="text-[11px] sm:text-xs text-slate-400 shrink-0 font-semibold uppercase sm:normal-case tracking-wider sm:tracking-normal">
+                  Link Oficial:
+                </span>
                 <a
                   href="https://alertacriminal.com.br/"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-mono text-xs sm:text-sm text-emerald-400 font-bold hover:underline select-text break-words flex items-center gap-1"
+                  className="font-mono text-xs sm:text-sm text-emerald-400 font-bold hover:underline select-text min-w-0 inline-flex items-center gap-1.5 max-w-full"
                 >
-                  <span>https://alertacriminal.com.br/</span>
+                  <span className="break-all">https://alertacriminal.com.br/</span>
                   <ExternalLink size={12} className="opacity-60 shrink-0" />
                 </a>
               </div>
               <button
                 onClick={() => handleCopyLink('https://alertacriminal.com.br/')}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs font-bold rounded-lg transition-all shadow-md shrink-0 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs font-bold rounded-lg transition-all shadow-md shrink-0 cursor-pointer"
                 title="Copiar link oficial"
               >
                 {copiedLink ? (
