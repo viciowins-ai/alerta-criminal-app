@@ -892,10 +892,10 @@ export function MapPage() {
   return (
     <div className="relative w-full h-full bg-slate-900">
       {/* Search Bar Overlay */}
-      <div className="absolute top-0 left-0 right-0 p-3 pt-[calc(0.75rem+env(safe-area-inset-top))] z-30 flex items-center gap-2">
-        <div className="flex-1 relative">
-          <div className="bg-slate-900/95 backdrop-blur-md rounded-2xl shadow-lg flex items-center px-3.5 h-11 border border-slate-700/50 transition-all focus-within:border-blue-500/50 focus-within:bg-slate-900">
-            <Search size={18} className="text-blue-400 mr-2.5 shrink-0" />
+      <div className="absolute top-0 left-0 right-0 px-3.5 sm:px-4 py-3 pt-[calc(0.75rem+env(safe-area-inset-top))] z-30 flex items-center gap-1.5 sm:gap-2 max-w-full">
+        <div className="flex-1 min-w-0 relative">
+          <div className="bg-slate-900/95 backdrop-blur-md rounded-2xl shadow-lg flex items-center px-3 sm:px-3.5 h-11 border border-slate-700/50 transition-all focus-within:border-blue-500/50 focus-within:bg-slate-900">
+            <Search size={18} className="text-blue-400 mr-2 shrink-0" />
             <input 
               ref={searchInputRef}
               type="text" 
@@ -908,7 +908,7 @@ export function MapPage() {
               }}
               onKeyDown={handleKeyDown}
               placeholder={t('map.searchPlaceholder', 'Buscar local ou endereço...')} 
-              className="flex-1 outline-none bg-transparent text-xs sm:text-sm text-slate-100 placeholder-slate-400 font-medium truncate"
+              className="flex-1 min-w-0 w-full outline-none bg-transparent text-xs sm:text-sm text-slate-100 placeholder-slate-400 font-medium truncate"
             />
             {searchQuery && (
               <button 
@@ -918,7 +918,7 @@ export function MapPage() {
                   setShowSearchDropdown(false);
                   setSelectedSearchPlace(null);
                 }} 
-                className="text-slate-400 hover:text-white transition-colors p-1"
+                className="text-slate-400 hover:text-white transition-colors p-1 shrink-0"
                 title="Limpar busca"
               >
                 <X size={16} />
