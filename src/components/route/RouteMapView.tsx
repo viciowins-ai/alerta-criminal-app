@@ -82,6 +82,10 @@ interface RouteMapViewProps {
   selectedRouteIndex: number;
   reports: RouteReport[];
   riskZones: RiskZone[];
+  isNavigating?: boolean;
+  userBearing?: number;
+  followUser?: boolean;
+  onUserMapInteraction?: () => void;
   onMapTap?: () => void;
 }
 
@@ -96,6 +100,10 @@ export function RouteMapView({
   selectedRouteIndex,
   reports,
   riskZones,
+  isNavigating = false,
+  userBearing = 0,
+  followUser = true,
+  onUserMapInteraction,
   onMapTap,
 }: RouteMapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -112,6 +120,19 @@ export function RouteMapView({
     observer.observe(el);
     return () => observer.disconnect();
   }, [mapRef]);
+
+  // Smoothly track user location and heading in 3D perspective during active navigation
+  useEffect(() => {
+    if (!isNavigating || !followUser || !userLocation || !mapRef.current) return;
+    mapRef.current.easeTo({
+      center: [userLocation.lng, userLocation.lat],
+      zoom: 17.2,
+      pitch: 48,
+      bearing: userBearing,
+      duration: 650,
+      essential: true,
+    });
+  }, [isNavigating, followUser, userLocation, userBearing, mapRef]);
 
   const heatmapData = useMemo(() => {
     const features = riskZones
@@ -220,6 +241,11 @@ export function RouteMapView({
           bearing: 0,
         }}
         onLoad={onMapLoad}
+        onDragStart={() => {
+          if (isNavigating) {
+            onUserMapInteraction?.();
+          }
+        }}
         onClick={() => {
           if (activeReport) {
             setActiveReport(null);
@@ -239,12 +265,34 @@ export function RouteMapView({
             longitude={userLocation.lng}
             latitude={userLocation.lat}
             anchor="center"
-            style={{ zIndex: 6 }}
+            style={{ zIndex: 7 }}
           >
-            <div className="relative flex items-center justify-center">
-              <div className="absolute w-10 h-10 bg-blue-500/30 rounded-full animate-ping" />
-              <div className="relative w-4 h-4 bg-blue-500 border-[2px] border-white rounded-full shadow-[0_0_15px_rgba(59,130,246,0.85)]" />
-            </div>
+            {isNavigating ? (
+              <div className="relative flex items-center justify-center">
+                <div className="absolute w-12 h-12 bg-blue-500/25 rounded-full animate-ping" />
+                <div
+                  className="relative w-9 h-9 bg-blue-600 border-[2.5px] border-white rounded-full shadow-[0_0_18px_rgba(59,130,246,0.95)] flex items-center justify-center transition-transform duration-300"
+                  style={{
+                    transform: followUser ? 'rotate(0deg)' : `rotate(${userBearing}deg)`,
+                  }}
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="white"
+                    aria-hidden="true"
+                  >
+                    <path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z" />
+                  </svg>
+                </div>
+              </div>
+            ) : (
+              <div className="relative flex items-center justify-center">
+                <div className="absolute w-10 h-10 bg-blue-500/30 rounded-full animate-ping" />
+                <div className="relative w-4 h-4 bg-blue-500 border-[2px] border-white rounded-full shadow-[0_0_15px_rgba(59,130,246,0.85)]" />
+              </div>
+            )}
           </Marker>
         )}
 
@@ -365,7 +413,11 @@ export function RouteMapView({
 
       {/* Lightweight tapped incident info card */}
       {activeReport && (
-        <div className="absolute top-[68px] left-3 right-3 z-20 bg-slate-950/95 backdrop-blur-md border border-slate-700/80 rounded-xl px-3.5 py-2.5 shadow-xl flex items-center justify-between gap-3">
+        <div
+          className={`absolute ${
+            isNavigating ? 'top-[108px]' : 'top-[68px]'
+          } left-3 right-3 z-20 bg-slate-950/95 backdrop-blur-md border border-slate-700/80 rounded-xl px-3.5 py-2.5 shadow-xl flex items-center justify-between gap-3`}
+        >
           <div className="min-w-0 flex-1">
             <p className="text-xs font-bold text-white truncate">
               {getReportLabel(activeReport.type)}

@@ -5,10 +5,12 @@ import {
   ChevronUp,
   Navigation,
   ShieldCheck,
+  X,
 } from 'lucide-react';
 import {
   CalculatedRoute,
-  Coordinates,
+  formatArrivalTime,
+  formatMetersShort,
   formatRouteDistance,
   formatRouteDuration,
   getRouteRiskMeta,
@@ -18,18 +20,28 @@ interface RouteSummarySheetProps {
   routes: CalculatedRoute[];
   selectedRouteIndex: number;
   isExpanded: boolean;
-  userLocation: Coordinates | null;
+  isNavigating: boolean;
+  remainingDistanceMeters?: number;
+  remainingDurationSeconds?: number;
+  hasArrived?: boolean;
   onToggleExpand: () => void;
   onSelectRoute: (index: number) => void;
+  onStartNavigation: () => void;
+  onStopNavigation: () => void;
 }
 
 export function RouteSummarySheet({
   routes,
   selectedRouteIndex,
   isExpanded,
-  userLocation,
+  isNavigating,
+  remainingDistanceMeters,
+  remainingDurationSeconds,
+  hasArrived = false,
   onToggleExpand,
   onSelectRoute,
+  onStartNavigation,
+  onStopNavigation,
 }: RouteSummarySheetProps) {
   if (routes.length === 0) return null;
 
@@ -45,17 +57,61 @@ export function RouteSummarySheet({
     return 'text-blue-400';
   };
 
-  const openGoogleMaps = () => {
-    const coords = selectedRoute.geometry.coordinates;
-    const dest = coords[coords.length - 1];
-    const originParam = userLocation
-      ? `&origin=${userLocation.lat},${userLocation.lng}`
-      : '';
-    window.open(
-      `https://www.google.com/maps/dir/?api=1${originParam}&destination=${dest[1]},${dest[0]}&travelmode=driving`,
-      '_blank'
+  if (isNavigating) {
+    const liveDuration =
+      typeof remainingDurationSeconds === 'number'
+        ? remainingDurationSeconds
+        : selectedRoute.duration;
+    const liveDistance =
+      typeof remainingDistanceMeters === 'number'
+        ? remainingDistanceMeters
+        : selectedRoute.distance;
+
+    return (
+      <section
+        aria-label="Navegação ativa"
+        className="bg-slate-900/95 backdrop-blur-xl rounded-t-3xl shadow-[0_-10px_40px_rgba(0,0,0,0.45)] border-t border-slate-700/80 z-30 shrink-0 px-4 pt-3 pb-[calc(6.25rem+env(safe-area-inset-bottom))] transition-all duration-200"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <span className="text-lg font-extrabold text-emerald-400 tabular-nums whitespace-nowrap">
+                {hasArrived ? 'Chegou' : formatRouteDuration(liveDuration)}
+              </span>
+              <span className="text-xs text-slate-400 tabular-nums whitespace-nowrap">
+                · {formatMetersShort(liveDistance)}
+              </span>
+              {!hasArrived && (
+                <span className="text-xs text-slate-400 tabular-nums whitespace-nowrap">
+                  · {formatArrivalTime(liveDuration)}
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-slate-300 truncate mt-0.5 flex items-center gap-1.5">
+              <span className={`font-semibold ${getRouteAccentColor(selectedRouteIndex)}`}>
+                {getRouteLabel(selectedRouteIndex)}
+              </span>
+              <span className="text-slate-500">·</span>
+              <span className={riskMeta.textClass}>{riskMeta.label}</span>
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onStopNavigation}
+            className={`h-11 px-4 rounded-xl text-white text-xs font-semibold flex items-center gap-1.5 shadow-lg transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap shrink-0 ${
+              hasArrived
+                ? 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-950/50'
+                : 'bg-red-600 hover:bg-red-500 shadow-red-950/50'
+            }`}
+          >
+            <X size={15} />
+            <span>{hasArrived ? 'Concluir' : 'Encerrar'}</span>
+          </button>
+        </div>
+      </section>
     );
-  };
+  }
 
   return (
     <section
@@ -116,7 +172,7 @@ export function RouteSummarySheet({
 
           <button
             type="button"
-            onClick={openGoogleMaps}
+            onClick={onStartNavigation}
             className="h-11 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-[0.98] text-white text-xs font-semibold flex items-center gap-1.5 shadow-lg shadow-blue-950/50 transition-all cursor-pointer whitespace-nowrap shrink-0"
           >
             <Navigation size={15} />
@@ -219,14 +275,14 @@ export function RouteSummarySheet({
             </div>
           )}
 
-          {/* Primary Navigation CTA */}
+          {/* Primary In-App Navigation CTA */}
           <button
             type="button"
-            onClick={openGoogleMaps}
+            onClick={onStartNavigation}
             className="w-full h-11 bg-blue-600 hover:bg-blue-500 active:scale-[0.99] text-white text-sm font-semibold rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg shadow-blue-950/50 cursor-pointer whitespace-nowrap"
           >
             <Navigation size={17} />
-            <span>Abrir no Google Maps</span>
+            <span>Iniciar Navegação</span>
           </button>
         </div>
       )}

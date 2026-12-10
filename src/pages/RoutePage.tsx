@@ -26,17 +26,24 @@ import {
   CalculatedRoute,
   Coordinates,
   DestinationPlace,
+  NavigationProgress,
   RiskZone,
   RouteReport,
   SearchSuggestion,
+  calculateBearing,
   fetchSafeRoutes,
+  findNearbyUpcomingAlert,
+  getNavigationProgress,
   getRouteBounds,
   searchRouteDestinations,
+  speakNavigationInstruction,
+  stopNavigationSpeech,
 } from '../utils/routeUtils';
 import { RouteSearchBar } from '../components/route/RouteSearchBar';
 import { RouteMapControls } from '../components/route/RouteMapControls';
 import { RouteMapView } from '../components/route/RouteMapView';
 import { RouteSummarySheet } from '../components/route/RouteSummarySheet';
+import { RouteNavigationBanner } from '../components/route/RouteNavigationBanner';
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN || '';
 
@@ -77,10 +84,25 @@ export function RoutePage() {
   const [isCalculating, setIsCalculating] = useState(false);
   const [userGroupIds, setUserGroupIds] = useState<string[]>([]);
 
+  // In-app turn-by-turn navigation state
+  const [isNavigating, setIsNavigating] = useState(false);
+  const [followUser, setFollowUser] = useState(true);
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [userBearing, setUserBearing] = useState(0);
+  const [currentStepIndex, setCurrentStepIndex] = useState(1);
+  const [navProgress, setNavProgress] = useState<NavigationProgress | null>(
+    null
+  );
+  const [isRecalculating, setIsRecalculating] = useState(false);
+
   const mapRef = useRef<MapRef>(null);
   const initialCenterDone = useRef(false);
   const skipSearchRef = useRef(false);
   const handledUrlDestinationRef = useRef<string | null>(null);
+  const lastSpokenStepRef = useRef<number>(-1);
+  const arrivedSpokenRef = useRef(false);
+  const lastRecalculateAtRef = useRef(0);
+  const isRecalculatingRef = useRef(false);
 
   // Load user's private groups for privacy filtering
   useEffect(() => {
@@ -162,8 +184,14 @@ export function RoutePage() {
           initialCenterDone.current = true;
         }
 
+        if (typeof position.coords.heading === 'number' && !Number.isNaN(position.coords.heading)) {
+          setUserBearing(position.coords.heading);
+        }
+
         setUserLocation((prev) => {
-          if (!prev) return { lat: latitude, lng: longitude };
+          if (!prev) {
+            return { lat: latitude, lng: longitude };
+          }
           const R = 6371e3;
           const p1 = (prev.lat * Math.PI) / 180;
           const p2 = (latitude * Math.PI) / 180;
@@ -173,7 +201,13 @@ export function RoutePage() {
             Math.sin(dp / 2) * Math.sin(dp / 2) +
             Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
           const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-          if (R * c > 5) return { lat: latitude, lng: longitude };
+          if (R * c > 5) {
+            const nextCoord = { lat: latitude, lng: longitude };
+            if (typeof position.coords.heading !== 'number' || Number.isNaN(position.coords.heading)) {
+              setUserBearing(calculateBearing(prev, nextCoord));
+            }
+            return nextCoord;
+          }
           return prev;
         });
       },
@@ -188,6 +222,7 @@ export function RoutePage() {
 
     return () => {
       safeClearWatch(watchId);
+      stopNavigationSpeech();
     };
   }, []);
 
@@ -212,6 +247,8 @@ export function RoutePage() {
 
       mapRef.current.fitBounds(bounds, {
         padding: { top: 120, bottom: 64, left: 44, right: 72 },
+        pitch: 0,
+        bearing: 0,
         duration: 850,
       });
     },
@@ -264,6 +301,97 @@ export function RoutePage() {
     },
     [userLocation, reports, fitRouteBounds]
   );
+
+  // Live Turn-by-Turn Navigation Progress, Voice Guidance & Off-route Rerouting
+  useEffect(() => {
+    if (!isNavigating || !userLocation) return;
+    const activeRoute = routes[selectedRouteIndex];
+    if (!activeRoute) return;
+
+    const progress = getNavigationProgress(
+      userLocation,
+      activeRoute,
+      currentStepIndex
+    );
+    setNavProgress(progress);
+
+    if (progress.currentStepIndex !== currentStepIndex) {
+      setCurrentStepIndex(progress.currentStepIndex);
+    }
+
+    if (progress.hasArrived) {
+      if (!arrivedSpokenRef.current) {
+        arrivedSpokenRef.current = true;
+        speakNavigationInstruction(
+          'Você chegou ao seu destino com segurança.',
+          voiceEnabled
+        );
+      }
+      return;
+    }
+
+    if (
+      progress.currentStepIndex !== lastSpokenStepRef.current &&
+      activeRoute.steps[progress.currentStepIndex]
+    ) {
+      lastSpokenStepRef.current = progress.currentStepIndex;
+      speakNavigationInstruction(
+        activeRoute.steps[progress.currentStepIndex].instruction,
+        voiceEnabled
+      );
+    }
+
+    // Automatic off-route recalculation with 12s cooldown
+    const now = Date.now();
+    if (
+      progress.isOffRoute &&
+      destination &&
+      MAPBOX_TOKEN &&
+      !isRecalculatingRef.current &&
+      now - lastRecalculateAtRef.current > 12000
+    ) {
+      isRecalculatingRef.current = true;
+      lastRecalculateAtRef.current = now;
+      setIsRecalculating(true);
+      speakNavigationInstruction('Recalculando rota segura.', voiceEnabled);
+
+      fetchSafeRoutes(
+        userLocation,
+        { lat: destination.lat, lng: destination.lng },
+        reports,
+        MAPBOX_TOKEN
+      )
+        .then((updatedRoutes) => {
+          if (updatedRoutes.length > 0) {
+            setRoutes(updatedRoutes);
+            setSelectedRouteIndex(0);
+            const firstStep = updatedRoutes[0].steps.length > 1 ? 1 : 0;
+            setCurrentStepIndex(firstStep);
+            lastSpokenStepRef.current = firstStep;
+            if (updatedRoutes[0].steps[firstStep]) {
+              speakNavigationInstruction(
+                updatedRoutes[0].steps[firstStep].instruction,
+                voiceEnabled
+              );
+            }
+          }
+        })
+        .catch((err) => console.error('Off-route recalculation failed:', err))
+        .finally(() => {
+          isRecalculatingRef.current = false;
+          setIsRecalculating(false);
+        });
+    }
+  }, [
+    isNavigating,
+    userLocation,
+    routes,
+    selectedRouteIndex,
+    currentStepIndex,
+    voiceEnabled,
+    destination,
+    reports,
+  ]);
 
   // Support deep link from MapPage: /route?destination=...
   useEffect(() => {
@@ -392,6 +520,9 @@ export function RoutePage() {
   };
 
   const handleClearRoute = () => {
+    stopNavigationSpeech();
+    setIsNavigating(false);
+    setNavProgress(null);
     setSearchQuery('');
     setSearchResults([]);
     setDestination(null);
@@ -403,6 +534,8 @@ export function RoutePage() {
 
   const handleSelectSuggestion = (result: SearchSuggestion) => {
     skipSearchRef.current = true;
+    setIsNavigating(false);
+    setNavProgress(null);
     const dest = {
       lat: result.center[1],
       lng: result.center[0],
@@ -419,6 +552,53 @@ export function RoutePage() {
     fitRouteBounds(routes, idx);
   };
 
+  const handleStartNavigation = () => {
+    const activeRoute = routes[selectedRouteIndex];
+    if (!activeRoute) return;
+
+    const initialStepIdx = activeRoute.steps.length > 1 ? 1 : 0;
+    lastSpokenStepRef.current = initialStepIdx;
+    arrivedSpokenRef.current = false;
+    setCurrentStepIndex(initialStepIdx);
+
+    // Orient camera along initial segment if heading hasn't settled yet
+    if (userLocation && activeRoute.geometry.coordinates.length > 1) {
+      const lookAhead = activeRoute.geometry.coordinates[Math.min(3, activeRoute.geometry.coordinates.length - 1)];
+      setUserBearing(
+        calculateBearing(userLocation, { lat: lookAhead[1], lng: lookAhead[0] })
+      );
+      setNavProgress(
+        getNavigationProgress(userLocation, activeRoute, initialStepIdx)
+      );
+    }
+
+    setFollowUser(true);
+    setIsNavigating(true);
+
+    const firstInstruction =
+      activeRoute.steps[initialStepIdx]?.instruction ||
+      'Siga pela rota segura indicada no mapa.';
+    speakNavigationInstruction(
+      `Navegação iniciada. ${firstInstruction}`,
+      voiceEnabled
+    );
+
+    setTimeout(() => {
+      mapRef.current?.resize();
+    }, 150);
+  };
+
+  const handleStopNavigation = () => {
+    stopNavigationSpeech();
+    setIsNavigating(false);
+    setNavProgress(null);
+    setFollowUser(true);
+    setTimeout(() => {
+      mapRef.current?.resize();
+      fitRouteBounds(routes, selectedRouteIndex);
+    }, 150);
+  };
+
   const handleToggleSheet = () => {
     setIsSheetExpanded((prev) => {
       const next = !prev;
@@ -431,15 +611,27 @@ export function RoutePage() {
   };
 
   const triggerGPS = () => {
+    if (isNavigating) {
+      setFollowUser(true);
+    }
     if (userLocation && mapRef.current) {
-      mapRef.current.flyTo({
+      mapRef.current.easeTo({
         center: [userLocation.lng, userLocation.lat],
-        zoom: 15,
-        duration: 1200,
+        zoom: isNavigating ? 17.2 : 15,
+        pitch: isNavigating ? 48 : 0,
+        bearing: isNavigating ? userBearing : 0,
+        duration: 900,
         essential: true,
       });
     }
   };
+
+  const activeRoute = routes[selectedRouteIndex];
+  const activeStep = activeRoute?.steps?.[currentStepIndex] || null;
+  const nearbyAlert =
+    isNavigating && userLocation
+      ? findNearbyUpcomingAlert(userLocation, reports, 250)
+      : null;
 
   return (
     <div className="flex flex-col h-full bg-slate-900 relative overflow-hidden">
@@ -447,23 +639,47 @@ export function RoutePage() {
 
       {/* Map Viewport Wrapper — resizes smoothly above the collapsible bottom sheet */}
       <div className="flex-1 relative min-h-0">
-        <RouteSearchBar
-          searchQuery={searchQuery}
-          searchResults={searchResults}
-          isSearching={isSearching}
-          onSearchChange={(val) => {
-            setSearchQuery(val);
-            if (val === '') {
-              handleClearRoute();
+        {isNavigating ? (
+          <RouteNavigationBanner
+            currentStep={activeStep}
+            distanceToNextTurnMeters={
+              navProgress?.distanceToNextTurnMeters ?? activeStep?.distance ?? 0
             }
-          }}
-          onClear={handleClearRoute}
-          onSelectResult={handleSelectSuggestion}
-          onDismissResults={() => setSearchResults([])}
-        />
+            hasArrived={Boolean(navProgress?.hasArrived)}
+            isRecalculating={isRecalculating}
+            voiceEnabled={voiceEnabled}
+            nearbyAlert={nearbyAlert}
+            onToggleVoice={() => {
+              setVoiceEnabled((prev) => {
+                const next = !prev;
+                if (!next) stopNavigationSpeech();
+                return next;
+              });
+            }}
+          />
+        ) : (
+          <RouteSearchBar
+            searchQuery={searchQuery}
+            searchResults={searchResults}
+            isSearching={isSearching}
+            onSearchChange={(val) => {
+              setSearchQuery(val);
+              if (val === '') {
+                handleClearRoute();
+              }
+            }}
+            onClear={handleClearRoute}
+            onSelectResult={handleSelectSuggestion}
+            onDismissResults={() => setSearchResults([])}
+          />
+        )}
 
         {geoError && (
-          <div className="absolute top-[72px] left-3 right-3 z-30 bg-red-950/95 border border-red-500/60 text-red-200 px-3.5 py-2.5 rounded-xl shadow-lg flex items-center gap-2.5">
+          <div
+            className={`absolute ${
+              isNavigating ? 'top-[108px]' : 'top-[72px]'
+            } left-3 right-3 z-30 bg-red-950/95 border border-red-500/60 text-red-200 px-3.5 py-2.5 rounded-xl shadow-lg flex items-center gap-2.5`}
+          >
             <AlertTriangle size={18} className="text-red-400 shrink-0" />
             <p className="text-xs font-medium">{geoError}</p>
           </div>
@@ -480,7 +696,12 @@ export function RoutePage() {
           selectedRouteIndex={selectedRouteIndex}
           reports={reports}
           riskZones={riskZones}
+          isNavigating={isNavigating}
+          userBearing={userBearing}
+          followUser={followUser}
+          onUserMapInteraction={() => setFollowUser(false)}
           onMapTap={() => {
+            if (isNavigating) return;
             if (searchResults.length > 0) {
               setSearchResults([]);
             } else if (routes.length > 0 && isSheetExpanded) {
@@ -502,22 +723,34 @@ export function RoutePage() {
 
         <RouteMapControls
           hasRoutes={routes.length > 0}
+          isNavigating={isNavigating}
+          isFollowPaused={isNavigating && !followUser}
           isSOSActive={isSOSActive}
-          onFitRoute={() => fitRouteBounds(routes, selectedRouteIndex)}
+          onFitRoute={() => {
+            if (isNavigating) {
+              setFollowUser(false);
+            }
+            fitRouteBounds(routes, selectedRouteIndex);
+          }}
           onActivatePanic={() => setIsPanicMode(true)}
           onTriggerSOS={handleSOS}
           onCenterGPS={triggerGPS}
         />
       </div>
 
-      {/* Collapsible Route Summary Sheet docked above bottom navigation */}
+      {/* Collapsible Route Summary / Live Navigation HUD docked above bottom navigation */}
       <RouteSummarySheet
         routes={routes}
         selectedRouteIndex={selectedRouteIndex}
         isExpanded={isSheetExpanded}
-        userLocation={userLocation}
+        isNavigating={isNavigating}
+        remainingDistanceMeters={navProgress?.remainingDistanceMeters}
+        remainingDurationSeconds={navProgress?.remainingDurationSeconds}
+        hasArrived={Boolean(navProgress?.hasArrived)}
         onToggleExpand={handleToggleSheet}
         onSelectRoute={handleSelectRoute}
+        onStartNavigation={handleStartNavigation}
+        onStopNavigation={handleStopNavigation}
       />
 
       <PanicModeOverlay

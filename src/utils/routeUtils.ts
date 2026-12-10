@@ -42,6 +42,16 @@ export interface RiskZone {
   intensity?: number;
 }
 
+export interface RouteStep {
+  instruction: string;
+  name: string;
+  distance: number;
+  duration: number;
+  location: [number, number]; // [lng, lat]
+  type: string;
+  modifier?: string;
+}
+
 export interface CalculatedRoute {
   duration: number;
   distance: number;
@@ -49,11 +59,21 @@ export interface CalculatedRoute {
     type: string;
     coordinates: [number, number][];
   };
+  steps: RouteStep[];
   riskScore: number;
   incidentsOnRoute: number;
   isFastest?: boolean;
   isSafest?: boolean;
   isCompletelySafe?: boolean;
+}
+
+export interface NavigationProgress {
+  currentStepIndex: number;
+  distanceToNextTurnMeters: number;
+  remainingDistanceMeters: number;
+  remainingDurationSeconds: number;
+  hasArrived: boolean;
+  isOffRoute: boolean;
 }
 
 export function deg2rad(deg: number): number {
@@ -289,6 +309,30 @@ export async function searchRouteDestinations(
   return uniqueResults.slice(0, 8);
 }
 
+export function extractRouteSteps(rawRoute: any): RouteStep[] {
+  const legs = Array.isArray(rawRoute?.legs) ? rawRoute.legs : [];
+  const extracted: RouteStep[] = [];
+
+  for (const leg of legs) {
+    const legSteps = Array.isArray(leg?.steps) ? leg.steps : [];
+    for (const s of legSteps) {
+      if (!s?.maneuver?.location) continue;
+      extracted.push({
+        instruction:
+          s.maneuver.instruction || (s.name ? `Siga por ${s.name}` : 'Siga em frente'),
+        name: s.name || '',
+        distance: typeof s.distance === 'number' ? s.distance : 0,
+        duration: typeof s.duration === 'number' ? s.duration : 0,
+        location: [s.maneuver.location[0], s.maneuver.location[1]],
+        type: s.maneuver.type || 'turn',
+        modifier: s.maneuver.modifier,
+      });
+    }
+  }
+
+  return extracted;
+}
+
 export async function fetchSafeRoutes(
   origin: Coordinates,
   dest: Coordinates,
@@ -299,7 +343,8 @@ export async function fetchSafeRoutes(
     throw new Error('Token do Mapbox não configurado.');
   }
 
-  const urlDirect = `https://api.mapbox.com/directions/v5/mapbox/driving/${origin.lng},${origin.lat};${dest.lng},${dest.lat}?alternatives=true&geometries=geojson&overview=full&access_token=${mapboxToken}`;
+  const queryParams = `alternatives=true&geometries=geojson&overview=full&steps=true&language=pt-BR&access_token=${mapboxToken}`;
+  const urlDirect = `https://api.mapbox.com/directions/v5/mapbox/driving/${origin.lng},${origin.lat};${dest.lng},${dest.lat}?${queryParams}`;
 
   const dx = dest.lng - origin.lng;
   const dy = dest.lat - origin.lat;
@@ -317,7 +362,7 @@ export async function fetchSafeRoutes(
       const wpLng = midLng + Math.cos(angle) * radius;
       const wpLat = midLat + Math.sin(angle) * radius;
       urls.push(
-        `https://api.mapbox.com/directions/v5/mapbox/driving/${origin.lng},${origin.lat};${wpLng},${wpLat};${dest.lng},${dest.lat}?alternatives=true&geometries=geojson&overview=full&access_token=${mapboxToken}`
+        `https://api.mapbox.com/directions/v5/mapbox/driving/${origin.lng},${origin.lat};${wpLng},${wpLat};${dest.lng},${dest.lat}?${queryParams}`
       );
     }
   }
@@ -370,7 +415,10 @@ export async function fetchSafeRoutes(
     }
 
     return {
-      ...route,
+      duration: route.duration,
+      distance: route.distance,
+      geometry: route.geometry,
+      steps: extractRouteSteps(route),
       riskScore,
       incidentsOnRoute: encounteredReports.size,
     };
@@ -411,4 +459,208 @@ export async function fetchSafeRoutes(
   });
 
   return finalRoutes;
+}
+
+export function calculateBearing(from: Coordinates, to: Coordinates): number {
+  const lat1 = deg2rad(from.lat);
+  const lat2 = deg2rad(to.lat);
+  const dLon = deg2rad(to.lng - from.lng);
+
+  const y = Math.sin(dLon) * Math.cos(lat2);
+  const x =
+    Math.cos(lat1) * Math.sin(lat2) -
+    Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+  const brng = (Math.atan2(y, x) * 180) / Math.PI;
+  return (brng + 360) % 360;
+}
+
+export function formatMetersShort(meters: number): string {
+  const safe = Math.max(0, Math.round(meters));
+  if (safe < 25) return 'Agora';
+  if (safe < 1000) {
+    const rounded = safe < 100 ? Math.round(safe / 10) * 10 : Math.round(safe / 50) * 50;
+    return `${Math.max(10, rounded)} m`;
+  }
+  return `${(safe / 1000).toFixed(1)} km`;
+}
+
+export function formatArrivalTime(remainingSeconds: number): string {
+  const arrival = new Date(Date.now() + Math.max(0, remainingSeconds) * 1000);
+  return arrival.toLocaleTimeString('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+export function getNavigationProgress(
+  userLocation: Coordinates,
+  route: CalculatedRoute,
+  previousStepIndex: number
+): NavigationProgress {
+  const coords = route.geometry.coordinates;
+  const steps = route.steps || [];
+
+  // Distance to final destination
+  const destCoord = coords[coords.length - 1];
+  const distToDestMeters = destCoord
+    ? getDistanceFromLatLonInKm(
+        userLocation.lat,
+        userLocation.lng,
+        destCoord[1],
+        destCoord[0]
+      ) * 1000
+    : 0;
+
+  // Minimum distance to route polyline (off-route detection > 85m)
+  let minDistToRouteMeters = Infinity;
+  for (let i = 0; i < coords.length; i += 2) {
+    const d =
+      getDistanceFromLatLonInKm(
+        userLocation.lat,
+        userLocation.lng,
+        coords[i][1],
+        coords[i][0]
+      ) * 1000;
+    if (d < minDistToRouteMeters) minDistToRouteMeters = d;
+  }
+
+  const hasArrived = distToDestMeters <= 35;
+  const isOffRoute = !hasArrived && minDistToRouteMeters > 85;
+
+  if (steps.length === 0) {
+    return {
+      currentStepIndex: 0,
+      distanceToNextTurnMeters: distToDestMeters,
+      remainingDistanceMeters: distToDestMeters,
+      remainingDurationSeconds: route.duration,
+      hasArrived,
+      isOffRoute,
+    };
+  }
+
+  // Advance step index when user passes close (< 35m) to the upcoming step maneuver
+  let nextStepIdx = Math.min(
+    Math.max(1, previousStepIndex),
+    steps.length - 1
+  );
+
+  // If route just started and there are >= 2 steps, aim for step 1 (first turn after depart)
+  if (steps.length > 1 && nextStepIdx < steps.length - 1) {
+    const target = steps[nextStepIdx];
+    const distToManeuver =
+      getDistanceFromLatLonInKm(
+        userLocation.lat,
+        userLocation.lng,
+        target.location[1],
+        target.location[0]
+      ) * 1000;
+
+    if (distToManeuver <= 35) {
+      nextStepIdx = Math.min(nextStepIdx + 1, steps.length - 1);
+    } else {
+      // Also check if user jumped further ahead along the route
+      for (let idx = nextStepIdx + 1; idx < steps.length; idx++) {
+        const dFuture =
+          getDistanceFromLatLonInKm(
+            userLocation.lat,
+            userLocation.lng,
+            steps[idx].location[1],
+            steps[idx].location[0]
+          ) * 1000;
+        if (dFuture <= 35) {
+          nextStepIdx = Math.min(idx + 1, steps.length - 1);
+        }
+      }
+    }
+  }
+
+  if (hasArrived) {
+    nextStepIdx = steps.length - 1;
+  }
+
+  const activeStep = steps[nextStepIdx];
+  const distanceToNextTurnMeters = activeStep
+    ? getDistanceFromLatLonInKm(
+        userLocation.lat,
+        userLocation.lng,
+        activeStep.location[1],
+        activeStep.location[0]
+      ) * 1000
+    : distToDestMeters;
+
+  let remainingDistanceMeters = distanceToNextTurnMeters;
+  let remainingDurationSeconds =
+    activeStep && activeStep.distance > 0
+      ? (Math.min(distanceToNextTurnMeters, activeStep.distance) /
+          activeStep.distance) *
+        activeStep.duration
+      : 0;
+
+  for (let i = nextStepIdx; i < steps.length; i++) {
+    if (i > nextStepIdx) {
+      remainingDistanceMeters += steps[i].distance;
+      remainingDurationSeconds += steps[i].duration;
+    }
+  }
+
+  return {
+    currentStepIndex: nextStepIdx,
+    distanceToNextTurnMeters,
+    remainingDistanceMeters: Math.max(remainingDistanceMeters, distToDestMeters),
+    remainingDurationSeconds: Math.max(0, remainingDurationSeconds),
+    hasArrived,
+    isOffRoute,
+  };
+}
+
+export function findNearbyUpcomingAlert(
+  userLocation: Coordinates,
+  reports: RouteReport[],
+  maxDistanceMeters = 250
+): { report: RouteReport; distanceMeters: number } | null {
+  let closest: { report: RouteReport; distanceMeters: number } | null = null;
+
+  for (const report of reports) {
+    if (!report.location?.lat || !report.location?.lng) continue;
+    const distMeters =
+      getDistanceFromLatLonInKm(
+        userLocation.lat,
+        userLocation.lng,
+        report.location.lat,
+        report.location.lng
+      ) * 1000;
+
+    if (
+      distMeters <= maxDistanceMeters &&
+      (!closest || distMeters < closest.distanceMeters)
+    ) {
+      closest = { report, distanceMeters: Math.round(distMeters) };
+    }
+  }
+
+  return closest;
+}
+
+export function speakNavigationInstruction(text: string, enabled: boolean) {
+  if (!enabled || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    return;
+  }
+  try {
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'pt-BR';
+    utterance.rate = 1.05;
+    window.speechSynthesis.speak(utterance);
+  } catch {
+    // Ignore speech synthesis errors on restricted browsers
+  }
+}
+
+export function stopNavigationSpeech() {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+  } catch {
+    // Ignore
+  }
 }

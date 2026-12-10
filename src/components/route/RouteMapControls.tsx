@@ -3,6 +3,8 @@ import { LocateFixed, Maximize2, Moon, ShieldAlert } from 'lucide-react';
 
 interface RouteMapControlsProps {
   hasRoutes: boolean;
+  isNavigating?: boolean;
+  isFollowPaused?: boolean;
   isSOSActive: boolean;
   onFitRoute: () => void;
   onActivatePanic: () => void;
@@ -12,6 +14,8 @@ interface RouteMapControlsProps {
 
 export function RouteMapControls({
   hasRoutes,
+  isNavigating = false,
+  isFollowPaused = false,
   isSOSActive,
   onFitRoute,
   onActivatePanic,
@@ -29,11 +33,13 @@ export function RouteMapControls({
           type="button"
           onClick={onFitRoute}
           className={`absolute left-3.5 ${bottomOffsetClass} z-10 bg-slate-900/95 backdrop-blur-md text-emerald-400 h-14 px-4 rounded-2xl shadow-xl shadow-black/50 border border-slate-700/80 hover:bg-slate-800 hover:text-emerald-300 transition-all active:scale-90 flex items-center gap-2 touch-manipulation select-none cursor-pointer whitespace-nowrap`}
-          aria-label="Enquadrar rota no mapa"
-          title="Enquadrar rota no mapa"
+          aria-label={isNavigating ? 'Visão geral da rota' : 'Enquadrar rota no mapa'}
+          title={isNavigating ? 'Visão geral da rota' : 'Enquadrar rota no mapa'}
         >
           <Maximize2 size={20} className="drop-shadow-sm" />
-          <span className="text-xs font-semibold">Enquadrar</span>
+          <span className="text-xs font-semibold">
+            {isNavigating ? 'Visão geral' : 'Enquadrar'}
+          </span>
         </button>
       )}
 
@@ -71,9 +77,13 @@ export function RouteMapControls({
         <button
           type="button"
           onClick={onCenterGPS}
-          className="bg-slate-900/95 backdrop-blur-md text-blue-400 w-14 h-14 rounded-2xl shadow-xl shadow-black/50 border border-slate-700/80 hover:bg-slate-800 hover:text-blue-300 transition-all active:scale-90 flex items-center justify-center touch-manipulation select-none cursor-pointer"
-          aria-label="Minha Localização"
-          title="Minha Localização"
+          className={`bg-slate-900/95 backdrop-blur-md text-blue-400 w-14 h-14 rounded-2xl shadow-xl shadow-black/50 border hover:bg-slate-800 hover:text-blue-300 transition-all active:scale-90 flex items-center justify-center touch-manipulation select-none cursor-pointer ${
+            isNavigating && isFollowPaused
+              ? 'border-blue-400 ring-2 ring-blue-500/60 animate-pulse'
+              : 'border-slate-700/80'
+          }`}
+          aria-label={isNavigating ? 'Recentrar navegação' : 'Minha Localização'}
+          title={isNavigating ? 'Recentrar navegação' : 'Minha Localização'}
         >
           <LocateFixed size={28} className="drop-shadow-sm" />
         </button>
