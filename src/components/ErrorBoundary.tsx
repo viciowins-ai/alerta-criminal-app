@@ -27,13 +27,11 @@ export class ErrorBoundary extends Component<Props, State> {
   public render() {
     if (this.state.hasError) {
       let errorMessage = "Ocorreu um erro inesperado.";
-      let isFirestoreError = false;
 
       try {
         if (this.state.error?.message) {
           const parsedError = JSON.parse(this.state.error.message);
           if (parsedError.operationType) {
-            isFirestoreError = true;
             if (parsedError.error.includes('Missing or insufficient permissions')) {
               errorMessage = "Você não tem permissão para realizar esta ação.";
             } else {

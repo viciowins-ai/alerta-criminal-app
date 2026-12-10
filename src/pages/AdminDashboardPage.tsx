@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { TopBar } from '../components/TopBar';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import { collection, query, where, getDocs, limit, orderBy, doc, getDoc, updateDoc, onSnapshot, deleteDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { collection, query, where, limit, orderBy, doc, getDoc, updateDoc, onSnapshot, deleteDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { db } from '../firebase';
 import { AlertTriangle, MapPin, Users, ShieldAlert, Activity, Car, Bike, Power, MessageSquare, ShieldBan, Send, CheckCircle2, Trash2, Download, Volume2, CheckCircle } from 'lucide-react';
 import { format } from 'date-fns';
@@ -82,10 +82,8 @@ export function AdminDashboardPage() {
 
     // Escutar SOS Ativos
     const qSOS = query(collection(db, 'emergencyAlerts'), where('status', '==', 'active'));
-    console.log('Setting up SOS listener...');
     const unsubSOS = onSnapshot(qSOS, (snapshot) => {
       const newSOS = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      console.log('Received SOS update:', newSOS);
       setActiveSOS(newSOS);
     }, (error) => console.error('Error fetching SOS:', error));
 
@@ -93,9 +91,7 @@ export function AdminDashboardPage() {
     const yesterday = new Date();
     yesterday.setHours(yesterday.getHours() - 24);
     const qOccurrences = query(collection(db, 'reports'), where('createdAt', '>=', Timestamp.fromDate(yesterday)));
-    console.log('Setting up Occurrences listener...');
     const unsubOccurrences = onSnapshot(qOccurrences, (snapshot) => {
-      console.log('Received Occurrences update, size:', snapshot.size);
       setOccurrences24hCount(snapshot.size);
     }, (error) => console.error('Error fetching Occurrences:', error));
 

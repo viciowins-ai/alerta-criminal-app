@@ -19,7 +19,7 @@ export function LoginPage() {
   const [inAppDetected, setInAppDetected] = useState(false);
   const [unauthorizedDomain, setUnauthorizedDomain] = useState<string | null>(null);
   const [popupBlocked, setPopupBlocked] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copiedDomain, setCopiedDomain] = useState<string | null>(null);
 
   useEffect(() => {
     setInAppDetected(isInAppBrowser());
@@ -241,13 +241,22 @@ export function LoginPage() {
                     type="button"
                     onClick={() => {
                       navigator.clipboard.writeText(item.domain);
-                      setCopied(true);
-                      setTimeout(() => setCopied(false), 2000);
+                      setCopiedDomain(item.domain);
+                      setTimeout(() => setCopiedDomain(null), 2000);
                     }}
                     className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 text-[11px] font-semibold rounded-lg shrink-0 flex items-center gap-1.5 transition-all border border-slate-700"
                   >
-                    <Copy size={12} />
-                    <span>Copiar</span>
+                    {copiedDomain === item.domain ? (
+                      <>
+                        <Check size={12} className="text-emerald-400" />
+                        <span className="text-emerald-300">Copiado</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy size={12} />
+                        <span>Copiar</span>
+                      </>
+                    )}
                   </button>
                 </div>
               ))}

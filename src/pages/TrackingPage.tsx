@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { db } from '../firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
 import Map, { Marker, NavigationControl, MapRef } from 'react-map-gl/mapbox';
-import { ShieldCheck, AlertTriangle, ArrowLeft, Clock, Navigation } from 'lucide-react';
+import { ShieldCheck, AlertTriangle, Clock, Navigation } from 'lucide-react';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { TopBar } from '../components/TopBar';
 import { Star, MessageSquare, Send, CheckCircle2, AlertTriangle, Loader2 } from 'lucide-react';
 import { db } from '../firebase';
-import { collection, addDoc, serverTimestamp, query, where, orderBy, getDocs, onSnapshot } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, query, where, orderBy, onSnapshot } from 'firebase/firestore';
 import { useAuth } from '../contexts/AuthContext';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';

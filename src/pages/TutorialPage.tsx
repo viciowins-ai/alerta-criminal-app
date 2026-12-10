@@ -28,7 +28,6 @@ import {
   Video,
   Camera,
   Sparkles,
-  Eye,
   Copy,
   Check,
   ExternalLink,

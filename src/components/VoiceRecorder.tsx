@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Mic, Square, Trash2, Check, AlertCircle, RefreshCw } from 'lucide-react';
+import { Mic, Square, Trash2, Check, AlertCircle } from 'lucide-react';
 import { AudioPlayer } from './AudioPlayer';
 
 interface VoiceRecorderProps {

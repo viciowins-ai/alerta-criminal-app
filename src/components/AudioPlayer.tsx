@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Play, Pause, Volume2, VolumeX, RotateCcw } from 'lucide-react';
+import { Play, Pause } from 'lucide-react';
 
 interface AudioPlayerProps {
   src: string;
@@ -14,7 +14,6 @@ export function AudioPlayer({ src, duration: initialDuration, className = '', co
   const [currentTime, setCurrentTime] = useState(0);
   const [totalDuration, setTotalDuration] = useState(initialDuration || 0);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
-  const [isMuted, setIsMuted] = useState(false);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -90,8 +89,6 @@ export function AudioPlayer({ src, duration: initialDuration, className = '', co
     const s = Math.floor(secs % 60);
     return `${m}:${s < 10 ? '0' : ''}${s}`;
   };
-
-  const progressPercent = totalDuration > 0 ? (currentTime / totalDuration) * 100 : 0;
 
   return (
     <div 

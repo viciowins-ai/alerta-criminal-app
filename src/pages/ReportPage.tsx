@@ -37,7 +37,7 @@ const COLOR_MAP: Record<string, any> = {
 };
 
 export function ReportPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { user } = useAuth();
   const [selectedType, setSelectedType] = useState<string | null>(null);
@@ -49,20 +49,7 @@ export function ReportPage() {
   const [attachments, setAttachments] = useState<File[]>([]);
   const [editingImage, setEditingImage] = useState<File | null>(null);
   const [editingVideo, setEditingVideo] = useState<File | null>(null);
-  const [uploadProgress, setUploadProgress] = useState(0);
-  const [uploadStatus, setUploadStatus] = useState<{
-    active: boolean;
-    fileName: string;
-    fileIndex: number;
-    totalFiles: number;
-    progress: number;
-    bytesTransferred: number;
-    totalBytes: number;
-    speedKBps: number;
-    estimatedSecondsLeft: number;
-    phase: 'uploading' | 'saving' | 'broadcasting' | 'done';
-    statusText?: string;
-  }>({
+  const [uploadStatus, setUploadStatus] = useState<UploadStatusState>({
     active: false,
     fileName: '',
     fileIndex: 0,
@@ -212,7 +199,6 @@ export function ReportPage() {
   const [address, setAddress] = useState('Buscando localização...');
   const [isDragging, setIsDragging] = useState(false);
   const mapRef = useRef<MapRef>(null);
-  const [hasInitialLocation, setHasInitialLocation] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const userHasDragged = useRef(false);
 
@@ -320,7 +306,6 @@ export function ReportPage() {
       estimatedSecondsLeft: 0,
       phase: 'uploading'
     });
-    setUploadProgress(0);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -379,7 +364,6 @@ export function ReportPage() {
               const transferred = snapshot.bytesTransferred;
               const total = snapshot.totalBytes;
               const pct = total > 0 ? Math.round((transferred / total) * 100) : 0;
-              setUploadProgress(pct);
 
               const now = Date.now();
               const timeDelta = (now - lastTime) / 1000;
@@ -570,11 +554,9 @@ export function ReportPage() {
 
       setIsSubmitting(false);
       setIsSuccess(true);
-      setUploadProgress(0);
       setTimeout(() => navigate('/'), 2000);
     } catch (error: any) {
       if (cancelRequestedRef.current || error?.message === 'Envio cancelado pelo usuário.' || error?.code === 'storage/canceled') {
-        console.log("Upload cancelado pelo usuário.");
         setIsSubmitting(false);
         setUploadStatus({
           active: false,
@@ -588,7 +570,6 @@ export function ReportPage() {
           estimatedSecondsLeft: 0,
           phase: 'uploading'
         });
-        setUploadProgress(0);
         return;
       }
 
@@ -611,7 +592,6 @@ export function ReportPage() {
         estimatedSecondsLeft: 0,
         phase: 'uploading'
       });
-      setUploadProgress(0);
       handleFirestoreError(error, OperationType.CREATE, 'reports');
     }
   };

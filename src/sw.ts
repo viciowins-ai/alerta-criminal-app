@@ -165,5 +165,7 @@ self.addEventListener('notificationclose', (event) => {
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'CLEAR_APP_BADGE') {
     event.waitUntil(writeBadgeCount(0));
+  } else if (event.data?.type === 'SKIP_WAITING') {
+    self.skipWaiting();
   }
 });

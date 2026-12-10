@@ -8,24 +8,18 @@ import "./index.css";
 
 // Automatically update PWA when new version is available
 import { registerSW } from "virtual:pwa-register";
-const updateSW = registerSW({ 
+import { emitUpdateAvailable } from "./utils/appUpdateUtils";
+
+registerSW({ 
   immediate: true,
   onNeedRefresh() {
-    updateSW(true);
+    emitUpdateAvailable();
   }
 });
 
 if ('serviceWorker' in navigator) {
-  let refreshing = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!refreshing) {
-      refreshing = true;
-      window.location.reload();
-    }
-  });
-
   navigator.serviceWorker.ready.then((reg) => {
-    reg.update();
+    reg.update().catch(() => {});
   }).catch(() => {});
 }
 

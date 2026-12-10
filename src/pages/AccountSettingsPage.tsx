@@ -2,8 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { TopBar } from '../components/TopBar';
 import { useAuth } from '../contexts/AuthContext';
 import { db } from '../firebase';
-import { doc, getDoc, setDoc, updateDoc, onSnapshot } from 'firebase/firestore';
-import { handleFirestoreError, OperationType } from '../utils/firestoreErrorHandler';
+import { doc, setDoc, onSnapshot } from 'firebase/firestore';
 import { Save, Edit2 } from 'lucide-react';
 
 export function AccountSettingsPage() {

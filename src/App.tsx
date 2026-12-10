@@ -2,7 +2,7 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
-import React, { useState, useEffect, Suspense, lazy } from "react";
+import React, { useEffect, Suspense, lazy } from "react";
 import {
   BrowserRouter,
   Routes,
@@ -13,6 +13,7 @@ import {
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { Layout } from "./components/Layout";
 import { PWAInstallPrompt } from "./components/PWAInstallPrompt";
+import { AppUpdateBanner } from "./components/AppUpdateBanner";
 import { InAppBrowserBanner } from "./components/InAppBrowserBanner";
 import { analytics } from './firebase';
 
@@ -193,6 +194,7 @@ export default function App() {
       <BrowserRouter>
         <Suspense fallback={<PageLoader />}>
           <InAppBrowserBanner />
+          <AppUpdateBanner />
           <PWAInstallPrompt />
           <Routes>
             <Route path="/login" element={<LoginPage />} />

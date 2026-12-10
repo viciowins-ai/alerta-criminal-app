@@ -1,6 +1,6 @@
 import React from 'react';
 import { TopBar } from '../components/TopBar';
-import { Users, Share2, Copy, Gift } from 'lucide-react';
+import { Share2, Copy, Gift } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
 export function ReferralPage() {

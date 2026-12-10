@@ -1,13 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Shield, Plus, Users, Search, ArrowRight, UserPlus, LogOut, Copy, Check, Lock, ChevronDown, ChevronUp, MapPin, AlertTriangle, Eye, Siren, Flame, MoreHorizontal, Clock, Crown, ShieldCheck, Trash2, Mic, UserMinus, RefreshCw, MessageSquare, Send, Heart, MessageCircle } from 'lucide-react';
+import { Shield, Plus, Users, LogOut, Copy, Check, ChevronDown, ChevronUp, Crown, Mic, RefreshCw, MessageCircle } from 'lucide-react';
 import { TopBar } from '../components/TopBar';
-import { AttachmentGallery } from '../components/AttachmentGallery';
-import { AudioPlayer } from '../components/AudioPlayer';
-import { VoiceRecorder } from '../components/VoiceRecorder';
 import { CommentsModal } from '../components/CommentsModal';
+import { GroupCreateJoinForms } from '../components/groups/GroupCreateJoinForms';
+import { GroupMembersPanel } from '../components/groups/GroupMembersPanel';
+import { GroupChatTimeline } from '../components/groups/GroupChatTimeline';
 import { getLevelInfo } from '../utils/levelUtils';
-import { safeGetCurrentPosition } from '../utils/geoUtils';
 import { useAuth } from '../contexts/AuthContext';
 import { db } from '../firebase';
 import { collection, addDoc, query, where, getDocs, doc, getDoc, updateDoc, deleteDoc, arrayUnion, arrayRemove, serverTimestamp, increment, onSnapshot, writeBatch } from 'firebase/firestore';
@@ -135,7 +134,7 @@ export function GroupsPage() {
     };
   }, [expandedGroupId]);
 
-  const handleToggleLike = async (groupId: string, item: any) => {
+  const handleToggleLike = async (item: any) => {
     if (!user) return;
     const colName = item.feedType === 'report' ? 'reports' : 'posts';
     const isLiked = (item.likedBy || item.upvotedBy || []).includes(user.uid);
@@ -496,59 +495,20 @@ export function GroupsPage() {
           </p>
         </div>
 
-        <div className="flex gap-3 mb-8">
-          <button 
-            onClick={() => { setIsCreating(true); setIsJoining(false); }}
-            className="flex-1 bg-blue-600 hover:bg-blue-700 text-white rounded-xl py-3 px-4 flex items-center justify-center gap-2 font-medium transition-colors shadow-sm"
-          >
-            <Plus size={18} />
-            Criar Grupo Privado
-          </button>
-          <button 
-            onClick={() => { setIsJoining(true); setIsCreating(false); }}
-            className="flex-1 bg-slate-800 border border-slate-700 hover:bg-slate-700 text-white rounded-xl py-3 px-4 flex items-center justify-center gap-2 font-medium transition-colors"
-          >
-            <UserPlus size={18} />
-            Entrar
-          </button>
-        </div>
-
-        {isCreating && (
-          <form onSubmit={handleCreateGroup} className="bg-slate-800 p-4 rounded-xl border border-slate-700 mb-8 animate-in fade-in slide-in-from-top-4">
-            <h3 className="text-white font-bold mb-3">Criar Novo Grupo Privado</h3>
-            <input 
-              type="text" 
-              value={newGroupName}
-              onChange={(e) => setNewGroupName(e.target.value)}
-              placeholder="Ex: Moradores da Rua das Flores"
-              className="w-full bg-slate-900 border border-slate-700 text-white rounded-lg px-4 py-3 mb-3 focus:outline-none focus:border-blue-500"
-              required
-            />
-            <div className="flex gap-2">
-              <button type="button" onClick={() => setIsCreating(false)} className="flex-1 py-2 text-slate-400 font-medium">Cancelar</button>
-              <button type="submit" className="flex-1 bg-blue-600 text-white rounded-lg py-2 font-medium">Criar</button>
-            </div>
-          </form>
-        )}
-
-        {isJoining && (
-          <form onSubmit={handleJoinGroup} className="bg-slate-800 p-4 rounded-xl border border-slate-700 mb-8 animate-in fade-in slide-in-from-top-4">
-            <h3 className="text-white font-bold mb-3">Entrar com Código</h3>
-            <input 
-              type="text" 
-              value={joinCode}
-              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-              placeholder="Digite o código de 6 dígitos"
-              className="w-full bg-slate-900 border border-slate-700 text-white rounded-lg px-4 py-3 mb-3 focus:outline-none focus:border-blue-500 text-center uppercase tracking-widest font-bold"
-              maxLength={6}
-              required
-            />
-            <div className="flex gap-2">
-              <button type="button" onClick={() => setIsJoining(false)} className="flex-1 py-2 text-slate-400 font-medium">Cancelar</button>
-              <button type="submit" className="flex-1 bg-blue-600 text-white rounded-lg py-2 font-medium">Entrar</button>
-            </div>
-          </form>
-        )}
+        <GroupCreateJoinForms
+          isCreating={isCreating}
+          isJoining={isJoining}
+          newGroupName={newGroupName}
+          joinCode={joinCode}
+          onStartCreate={() => { setIsCreating(true); setIsJoining(false); }}
+          onStartJoin={() => { setIsJoining(true); setIsCreating(false); }}
+          onCancelCreate={() => setIsCreating(false)}
+          onCancelJoin={() => setIsJoining(false)}
+          onChangeNewGroupName={setNewGroupName}
+          onChangeJoinCode={setJoinCode}
+          onCreateGroup={handleCreateGroup}
+          onJoinGroup={handleJoinGroup}
+        />
 
         <h3 className="text-white font-bold mb-4 flex items-center gap-2">
           <Shield size={18} className="text-blue-500" />
@@ -630,70 +590,14 @@ export function GroupsPage() {
 
                   {/* Expandable Members Details List */}
                   {isMembersOpen && (
-                    <div className="bg-slate-900/90 border border-blue-500/30 rounded-xl p-3 mb-4 animate-in fade-in">
-                      <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-slate-800">
-                        <span className="text-xs font-bold text-blue-400 flex items-center gap-1.5">
-                          <Users size={14} />
-                          Membros da Rede Privada ({group.members.length})
-                        </span>
-                        <span className="text-[10px] text-slate-400">Alertas restritos a este grupo</span>
-                      </div>
-                      <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                        {group.members.map((uid: string) => {
-                          const mProfile = membersMap[uid];
-                          const isMe = uid === user?.uid;
-                          const isGroupCreator = group.createdBy === uid;
-                          const avatarUrl = mProfile?.avatar || (isMe && user?.photoURL) || `https://i.pravatar.cc/150?u=${uid}`;
-                          const memberName = isMe 
-                            ? `${mProfile?.name || user?.displayName || 'Você'} (Você)` 
-                            : (mProfile?.name || 'Membro do Grupo');
-
-                          return (
-                            <div key={uid} className="flex items-center justify-between p-2 rounded-lg bg-slate-800/80 border border-slate-700/60">
-                              <div className="flex items-center gap-2.5">
-                                <img 
-                                  src={avatarUrl} 
-                                  alt={memberName}
-                                  className="w-8 h-8 rounded-full object-cover border border-slate-600 shadow-sm"
-                                  referrerPolicy="no-referrer"
-                                />
-                                <div>
-                                  <p className="text-xs font-bold text-white flex items-center gap-1.5">
-                                    {memberName}
-                                    {isMe && <span className="text-[9px] text-blue-400 font-normal bg-blue-500/10 px-1.5 py-0.2 rounded border border-blue-500/20">Você</span>}
-                                  </p>
-                                  <p className="text-[10px] text-slate-400">
-                                    {mProfile?.level || 'Membro'}
-                                  </p>
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                {isGroupCreator ? (
-                                  <span className="text-[10px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full flex items-center gap-1">
-                                    <Crown size={10} /> Criador
-                                  </span>
-                                ) : (
-                                  <span className="text-[10px] text-slate-400 bg-slate-700/50 px-2 py-0.5 rounded-full flex items-center gap-1">
-                                    <Shield size={10} className="text-slate-400" /> Membro
-                                  </span>
-                                )}
-                                {(group.createdBy === user?.uid && !isMe) && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRemoveMember(group.id, uid, memberName)}
-                                    title={`Remover ${memberName} deste grupo`}
-                                    className="text-red-400 hover:text-red-300 hover:bg-red-500/20 text-[10px] font-bold px-2 py-1 rounded border border-red-500/30 transition-colors flex items-center gap-1 cursor-pointer"
-                                  >
-                                    <UserMinus size={11} />
-                                    Remover
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
+                    <GroupMembersPanel
+                      group={group}
+                      currentUserId={user?.uid}
+                      currentUserDisplayName={user?.displayName}
+                      currentUserPhotoURL={user?.photoURL}
+                      membersMap={membersMap}
+                      onRemoveMember={handleRemoveMember}
+                    />
                   )}
                   
                   <div className="mt-3 pt-3 border-t border-slate-700 flex flex-col gap-3">
@@ -735,368 +639,34 @@ export function GroupsPage() {
                       </div>
                     </div>
                     
-                    {/* Collapsible Group Chat & Occurrences */}
-                    <div className="pt-1">
-                      <button 
-                        onClick={() => toggleGroupReports(group.id)}
-                        className="w-full flex items-center justify-between py-2.5 px-3 bg-slate-900/80 hover:bg-slate-900 border border-indigo-500/30 rounded-lg text-xs font-medium text-slate-300 transition-colors cursor-pointer"
-                      >
-                        <span className="flex items-center gap-2 text-indigo-400">
-                          <MessageCircle size={15} />
-                          <span className="text-white font-semibold">Bate-papo & Ocorrências da Rede Privada</span>
-                          {groupReports[group.id] && (
-                            <span className="bg-indigo-500/20 text-indigo-300 text-[10px] px-2 py-0.5 rounded-full font-bold">
-                              {groupReports[group.id].length}
-                            </span>
-                          )}
-                        </span>
-                        {expandedGroupId === group.id ? <ChevronUp size={15} className="text-slate-400" /> : <ChevronDown size={15} className="text-slate-400" />}
-                      </button>
-
-                      {expandedGroupId === group.id && (
-                        <div className="mt-3 space-y-3 border-t border-slate-700/60 pt-3 animate-in fade-in">
-                          {/* Live Chat Banner */}
-                          <div className="bg-indigo-950/40 border border-indigo-500/30 rounded-xl p-2.5 text-xs flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <Lock size={14} className="text-indigo-400 shrink-0" />
-                              <span className="text-slate-300 text-[11px]">
-                                Canal exclusivo entre os <strong className="text-white">{group.members?.length || 1} membros</strong> deste grupo.
-                              </span>
-                            </div>
-                            <span className="bg-indigo-500/20 text-indigo-300 text-[9px] font-bold px-2 py-0.5 rounded-full uppercase shrink-0">
-                              Privado
-                            </span>
-                          </div>
-
-                          {/* Chat Typing Input Box */}
-                          <div className="bg-slate-900 border border-indigo-500/40 rounded-xl p-2.5 shadow-inner">
-                            {recordingGroupId === group.id ? (
-                              <div className="space-y-2 p-1 animate-in fade-in duration-200">
-                                <div className="flex items-center justify-between pb-1">
-                                  <span className="text-xs font-bold text-indigo-300 flex items-center gap-1.5">
-                                    <Mic size={14} className="text-indigo-400" />
-                                    Gravar Mensagem de Voz para {group.name}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => setRecordingGroupId(null)}
-                                    className="text-[11px] text-slate-400 hover:text-white px-2 py-0.5 rounded bg-slate-800 border border-slate-700 transition-colors cursor-pointer"
-                                  >
-                                    Cancelar
-                                  </button>
-                                </div>
-                                <VoiceRecorder
-                                  maxDuration={60}
-                                  label="Toque para falar aos vizinhos (até 60s)"
-                                  onAudioRecorded={(audio) => {
-                                    if (audio) {
-                                      handleSendVoiceReport(group, audio);
-                                    }
-                                  }}
-                                />
-                                {isSubmittingVoice && (
-                                  <div className="flex items-center justify-center gap-2 py-1.5 text-xs text-indigo-300">
-                                    <div className="w-3.5 h-3.5 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin"></div>
-                                    <span>Enviando mensagem de voz para a rede...</span>
-                                  </div>
-                                )}
-                              </div>
-                            ) : (
-                              <>
-                                <div className="flex items-center gap-2">
-                                  <img 
-                                    src={userProfile?.avatar || user?.photoURL || `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.displayName || 'U')}&background=random`} 
-                                    alt="Você" 
-                                    className="w-8 h-8 rounded-full object-cover border border-indigo-500/40 shrink-0" 
-                                    referrerPolicy="no-referrer"
-                                  />
-                                  <input 
-                                    type="text"
-                                    value={groupMessageText[group.id] || ''}
-                                    onChange={(e) => setGroupMessageText(prev => ({ ...prev, [group.id]: e.target.value }))}
-                                    onKeyDown={(e) => {
-                                      if (e.key === 'Enter' && !e.shiftKey) {
-                                        e.preventDefault();
-                                        handleSendTextMessage(group);
-                                      }
-                                    }}
-                                    placeholder="Conversar no grupo: digite uma mensagem..."
-                                    className="flex-1 bg-slate-800 border border-slate-700 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-white rounded-lg px-3 py-2 text-xs placeholder-slate-400 outline-none min-w-0"
-                                  />
-                                  <button
-                                    type="button"
-                                    disabled={!(groupMessageText[group.id] || '').trim() || isSendingMessage[group.id]}
-                                    onClick={() => handleSendTextMessage(group)}
-                                    className="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:hover:bg-indigo-600 text-white p-2 rounded-lg transition-colors flex items-center justify-center cursor-pointer shrink-0 shadow"
-                                    title="Enviar mensagem digitada (Enter)"
-                                  >
-                                    {isSendingMessage[group.id] ? (
-                                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                                    ) : (
-                                      <Send size={15} />
-                                    )}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setRecordingGroupId(prev => prev === group.id ? null : group.id)}
-                                    className={`p-2 rounded-lg border transition-colors flex items-center justify-center cursor-pointer shrink-0 ${
-                                      recordingGroupId === group.id 
-                                        ? 'bg-red-500/20 text-red-400 border-red-500/40' 
-                                        : 'bg-slate-800 text-slate-300 hover:text-white border-slate-700 hover:bg-slate-700'
-                                    }`}
-                                    title="Gravar áudio de voz"
-                                  >
-                                    <Mic size={15} />
-                                  </button>
-                                </div>
-                                <div className="flex items-center justify-between mt-1.5 px-1 text-[10px] text-slate-400">
-                                  <span>Pressione <strong className="text-slate-300">Enter</strong> para enviar mensagem</span>
-                                  <span className="flex items-center gap-1 text-indigo-300">
-                                    <Lock size={10} /> Criptografado na rede
-                                  </span>
-                                </div>
-                              </>
-                            )}
-                          </div>
-
-                          {/* Quick Filter Tabs: Todos / Mensagens / Ocorrências */}
-                          {groupReports[group.id] && groupReports[group.id].length > 0 && (
-                            <div className="flex items-center gap-1.5 pt-1">
-                              <button
-                                type="button"
-                                onClick={() => setGroupTabFilter(prev => ({ ...prev, [group.id]: 'all' }))}
-                                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
-                                  (groupTabFilter[group.id] || 'all') === 'all'
-                                    ? 'bg-indigo-600 text-white'
-                                    : 'bg-slate-800 text-slate-400 hover:text-slate-200'
-                                }`}
-                              >
-                                Todos ({groupReports[group.id].length})
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setGroupTabFilter(prev => ({ ...prev, [group.id]: 'messages' }))}
-                                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors flex items-center gap-1 cursor-pointer ${
-                                  groupTabFilter[group.id] === 'messages'
-                                    ? 'bg-indigo-600 text-white'
-                                    : 'bg-slate-800 text-slate-400 hover:text-slate-200'
-                                }`}
-                              >
-                                <MessageSquare size={11} />
-                                Mensagens ({groupReports[group.id].filter(i => i.feedType === 'post').length})
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setGroupTabFilter(prev => ({ ...prev, [group.id]: 'reports' }))}
-                                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors flex items-center gap-1 cursor-pointer ${
-                                  groupTabFilter[group.id] === 'reports'
-                                    ? 'bg-indigo-600 text-white'
-                                    : 'bg-slate-800 text-slate-400 hover:text-slate-200'
-                                }`}
-                              >
-                                <AlertTriangle size={11} />
-                                Alertas ({groupReports[group.id].filter(i => i.feedType === 'report').length})
-                              </button>
-                            </div>
-                          )}
-
-                          {/* Messages & Reports List */}
-                          {loadingReports[group.id] ? (
-                            <div className="flex items-center justify-center py-6 text-xs text-slate-400 gap-2">
-                              <div className="w-4 h-4 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
-                              Sincronizando conversas do grupo...
-                            </div>
-                          ) : !groupReports[group.id] || groupReports[group.id].length === 0 ? (
-                            <div className="bg-slate-900/50 p-5 rounded-xl text-center border border-slate-800">
-                              <MessageCircle size={28} className="text-indigo-400/60 mx-auto mb-2" />
-                              <p className="text-xs text-slate-300 font-semibold">Nenhuma mensagem ou alerta neste grupo ainda.</p>
-                              <p className="text-[11px] text-slate-500 mt-1">
-                                Digite acima para iniciar a conversa com os moradores desta rede privada!
-                              </p>
-                            </div>
-                          ) : (
-                            (() => {
-                              const filter = groupTabFilter[group.id] || 'all';
-                              const filteredItems = groupReports[group.id].filter(item => {
-                                if (filter === 'messages') return item.feedType === 'post';
-                                if (filter === 'reports') return item.feedType === 'report';
-                                return true;
-                              });
-
-                              if (filteredItems.length === 0) {
-                                return (
-                                  <div className="bg-slate-900/40 p-4 rounded-xl text-center border border-slate-800 text-xs text-slate-400">
-                                    Nenhum item encontrado nesta categoria.
-                                  </div>
-                                );
-                              }
-
-                              return filteredItems.map(rep => {
-                                const authorMember = membersMap[rep.authorId];
-                                const isMe = rep.authorId === user?.uid;
-                                const authorAvatar = rep.authorAvatar || authorMember?.avatar || (isMe && user?.photoURL) || `https://i.pravatar.cc/150?u=${rep.authorId || 'membro'}`;
-                                const authorName = rep.isAnonymous 
-                                  ? 'Morador Anônimo' 
-                                  : (rep.authorName || authorMember?.name || (isMe ? (user?.displayName || 'Você') : 'Membro'));
-                                const isPost = rep.feedType === 'post';
-                                const isLiked = (rep.likedBy || rep.upvotedBy || []).includes(user?.uid || '');
-                                const likesCount = rep.likesCount || rep.upvotes || (rep.likedBy ? rep.likedBy.length : 0) || 0;
-                                const commentsCount = rep.commentsCount || 0;
-
-                                const typeLabel = isPost
-                                  ? '💬 Mensagem'
-                                  : (rep.type === 'roubo' ? 'Roubo/Furto' : rep.type === 'suspeito' ? 'Atividade Suspeita' : rep.type === 'vandalismo' ? 'Vandalismo' : rep.type === 'zeladoria' ? 'Zeladoria / Risco' : 'Ocorrência');
-
-                                return (
-                                  <div 
-                                    key={rep.id} 
-                                    className={`rounded-xl p-3.5 text-xs shadow-md border ${
-                                      isPost 
-                                        ? 'bg-slate-900/90 border-slate-700/80 hover:border-slate-600 transition-colors' 
-                                        : 'bg-slate-900 border-indigo-500/30'
-                                    }`}
-                                  >
-                                    {/* Author & Header */}
-                                    <div className="flex items-start justify-between gap-2 mb-2 pb-2 border-b border-slate-800">
-                                      <div className="flex items-center gap-2.5">
-                                        {rep.isAnonymous ? (
-                                          <div className="w-9 h-9 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-400 shrink-0">
-                                            <Shield size={16} />
-                                          </div>
-                                        ) : (
-                                          <div className="relative shrink-0">
-                                            <img 
-                                              src={authorAvatar} 
-                                              alt={authorName} 
-                                              className="w-9 h-9 rounded-full object-cover border border-indigo-500/50 shadow-sm" 
-                                              referrerPolicy="no-referrer" 
-                                            />
-                                            <div className="absolute -bottom-1 -right-1 bg-indigo-600 rounded-full p-0.5 text-white border border-slate-900">
-                                              <Lock size={9} />
-                                            </div>
-                                          </div>
-                                        )}
-                                        <div>
-                                          <div className="flex items-center gap-1.5 flex-wrap">
-                                            <span className="font-bold text-white text-xs">
-                                              {authorName}
-                                            </span>
-                                            {isMe && (
-                                              <span className="text-[9px] bg-indigo-500/20 text-indigo-300 px-1.5 py-0.2 rounded font-medium border border-indigo-500/30">Você</span>
-                                            )}
-                                            {rep.verified && <ShieldCheck size={12} className="text-blue-400" />}
-                                          </div>
-                                          <p className="text-[10px] text-slate-400">
-                                            {rep.createdAt?.toMillis ? new Date(rep.createdAt.toMillis()).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'Recentemente'}
-                                            {rep.authorLevel ? ` • ${rep.authorLevel}` : ''}
-                                          </p>
-                                        </div>
-                                      </div>
-
-                                      <span className={`font-bold text-[10px] px-2 py-0.5 rounded-full flex items-center gap-1 shrink-0 ${
-                                        isPost 
-                                          ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30' 
-                                          : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
-                                      }`}>
-                                        <Lock size={10} />
-                                        {typeLabel}
-                                      </span>
-                                    </div>
-
-                                    {/* Location (for reports or posts with specific location) */}
-                                    {!isPost && rep.location?.address && (
-                                      <p className="text-slate-300 font-medium mb-1.5 flex items-center gap-1.5 text-xs">
-                                        <MapPin size={12} className="text-red-400 shrink-0" />
-                                        <span className="truncate">{rep.location.address}</span>
-                                      </p>
-                                    )}
-
-                                    {/* Text Content (Post content or Report description) */}
-                                    {(rep.content || rep.description) && (
-                                      <p className={`text-slate-100 text-xs sm:text-sm leading-relaxed mb-3 whitespace-pre-wrap break-words ${
-                                        isPost ? 'bg-slate-800/80 p-2.5 rounded-lg border border-slate-700/60' : 'bg-slate-800/50 p-2.5 rounded-lg border border-slate-800'
-                                      }`}>
-                                        {rep.content || rep.description}
-                                      </p>
-                                    )}
-
-                                    {/* Voice Audio Message */}
-                                    {rep.audioUrl && (
-                                      <div className="mb-3">
-                                        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-indigo-300 mb-1.5">
-                                          <Mic size={13} className="text-indigo-400" />
-                                          <span>Mensagem de Voz</span>
-                                        </div>
-                                        <AudioPlayer src={rep.audioUrl} duration={rep.audioDuration} />
-                                      </div>
-                                    )}
-
-                                    {/* Photos & Attachments */}
-                                    {rep.attachments && rep.attachments.length > 0 && (
-                                      <div className="mb-3">
-                                        <AttachmentGallery attachments={rep.attachments} />
-                                      </div>
-                                    )}
-
-                                    {/* Footer with Like, Comment, Map & Delete Actions */}
-                                    <div className="flex items-center justify-between pt-2 border-t border-slate-800">
-                                      <div className="flex items-center gap-4">
-                                        {/* Curtir / Apoiar */}
-                                        <button
-                                          type="button"
-                                          onClick={() => handleToggleLike(group.id, rep)}
-                                          className={`flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                                            isLiked ? 'text-red-400' : 'text-slate-400 hover:text-slate-200'
-                                          }`}
-                                          title="Curtir mensagem"
-                                        >
-                                          <Heart size={14} className={isLiked ? 'fill-red-500 text-red-500' : ''} />
-                                          <span>{likesCount}</span>
-                                        </button>
-
-                                        {/* Comentar */}
-                                        <button
-                                          type="button"
-                                          onClick={() => setActiveCommentItem({ id: rep.id, type: isPost ? 'post' : 'report', authorName })}
-                                          className="flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-indigo-300 transition-colors cursor-pointer"
-                                          title="Ver ou adicionar comentários"
-                                        >
-                                          <MessageSquare size={14} />
-                                          <span>{commentsCount} {commentsCount === 1 ? 'comentário' : 'comentários'}</span>
-                                        </button>
-                                      </div>
-
-                                      <div className="flex items-center gap-2">
-                                        {(rep.authorId === user?.uid || user?.email === 'viciowins@gmail.com') && (
-                                          <button
-                                            type="button"
-                                            onClick={() => handleDeleteItem(group.id, rep.id, rep.feedType)}
-                                            title="Excluir item"
-                                            className="text-xs text-red-400 hover:text-red-300 font-medium flex items-center gap-1 transition-colors cursor-pointer p-1 rounded hover:bg-red-500/10"
-                                          >
-                                            <Trash2 size={13} />
-                                            <span>Excluir</span>
-                                          </button>
-                                        )}
-                                        {!isPost && (
-                                          <button
-                                            type="button"
-                                            onClick={() => navigate(`/?reportId=${rep.id}`)}
-                                            className="text-xs text-indigo-400 hover:text-indigo-300 font-semibold flex items-center gap-1 transition-colors cursor-pointer"
-                                          >
-                                            Ver no Mapa <ArrowRight size={12} />
-                                          </button>
-                                        )}
-                                      </div>
-                                    </div>
-                                  </div>
-                                );
-                              });
-                            })()
-                          )}
-                        </div>
-                      )}
-                    </div>
+                    <GroupChatTimeline
+                      group={group}
+                      isExpanded={expandedGroupId === group.id}
+                      isRecording={recordingGroupId === group.id}
+                      isSubmittingVoice={isSubmittingVoice}
+                      isLoadingReports={Boolean(loadingReports[group.id])}
+                      isSendingMessage={Boolean(isSendingMessage[group.id])}
+                      messageText={groupMessageText[group.id] || ''}
+                      tabFilter={groupTabFilter[group.id] || 'all'}
+                      items={groupReports[group.id] || []}
+                      currentUserId={user?.uid}
+                      currentUserEmail={user?.email}
+                      currentUserDisplayName={user?.displayName}
+                      currentUserPhotoURL={user?.photoURL}
+                      userProfileAvatar={userProfile?.avatar}
+                      membersMap={membersMap}
+                      onToggleExpand={toggleGroupReports}
+                      onToggleRecording={(gid) => setRecordingGroupId(prev => prev === gid ? null : gid)}
+                      onCancelRecording={() => setRecordingGroupId(null)}
+                      onChangeMessageText={(gid, text) => setGroupMessageText(prev => ({ ...prev, [gid]: text }))}
+                      onSendTextMessage={handleSendTextMessage}
+                      onSendVoiceReport={handleSendVoiceReport}
+                      onChangeTabFilter={(gid, filter) => setGroupTabFilter(prev => ({ ...prev, [gid]: filter }))}
+                      onToggleLike={handleToggleLike}
+                      onOpenComments={setActiveCommentItem}
+                      onDeleteItem={handleDeleteItem}
+                      onViewOnMap={(reportId) => navigate(`/?reportId=${reportId}`)}
+                    />
 
                     {/* Bottom Actions */}
                     <div className="flex flex-wrap items-center justify-between gap-2 mt-2 pt-2 border-t border-slate-700/40">

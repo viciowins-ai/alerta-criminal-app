@@ -121,7 +121,7 @@ async function startServer() {
   app.use(express.json());
 
   // Permitir que o site seja embutido via iframe no AI Studio e domínios oficiais
-  app.use((req, res, next) => {
+  app.use((_req, res, next) => {
     res.setHeader(
       'Content-Security-Policy',
       "frame-ancestors 'self' https://*.google.com https://*.googleusercontent.com https://*.run.app https://*.alertacriminal.com.br http://*.alertacriminal.com.br alertacriminal.com.br https://alerta-criminal-c1612.web.app https://alerta-criminal-c1612.firebaseapp.com *"
@@ -154,7 +154,7 @@ async function startServer() {
   };
 
   // API routes FIRST
-  app.get("/api/health", (req, res) => {
+  app.get("/api/health", (_req, res) => {
     res.json({ status: "ok" });
   });
 
@@ -183,7 +183,7 @@ async function startServer() {
   });
 
   // 🔒 Rota Protegida
-  app.get("/api/test-admin", verifyFirebaseToken, async (req, res) => {
+  app.get("/api/test-admin", verifyFirebaseToken, async (_req, res) => {
     try {
       const db = admin.firestore();
       const usersSnap = await db.collection('users').limit(1).get();
@@ -194,7 +194,7 @@ async function startServer() {
   });
 
   // 🔒 Rota Protegida
-  app.post("/api/test-email", verifyFirebaseToken, async (req, res) => {
+  app.post("/api/test-email", verifyFirebaseToken, async (_req, res) => {
     res.json({ success: true, message: "Use Firebase Functions for email." });
   });
 
@@ -422,7 +422,7 @@ async function startServer() {
 
   if (isProduction && fs.existsSync(distPath)) {
     app.use(express.static(distPath));
-    app.get('*', (req, res) => {
+    app.get('*', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   } else {

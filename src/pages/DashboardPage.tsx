@@ -48,7 +48,6 @@ export function DashboardPage() {
 
         // Calculate chart data (last 7 days)
         const days = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-        const today = new Date().getDay();
         const orderedDays = [];
         for (let i = 6; i >= 0; i--) {
           const d = new Date();

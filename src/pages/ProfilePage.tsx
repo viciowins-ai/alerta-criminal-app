@@ -4,7 +4,7 @@ import { Settings, Shield, Award, Users, ChevronRight, Bell, HelpCircle, LogOut,
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { db } from '../firebase';
-import { doc, getDoc, collection, query, where, getDocs, getCountFromServer } from 'firebase/firestore';
+import { doc, getDoc, collection, query, where, getCountFromServer } from 'firebase/firestore';
 import { handleFirestoreError, OperationType } from '../utils/firestoreErrorHandler';
 import { getLevelInfo } from '../utils/levelUtils';
 import { useTranslation } from 'react-i18next';

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ShieldCheck, X, Share2, Users, MapPin, Activity, Edit2, AlertCircle, EyeOff } from 'lucide-react';
+import { ShieldCheck, X, Share2, Users, Activity, Edit2, AlertCircle, EyeOff } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { db } from '../firebase';
 import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';

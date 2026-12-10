@@ -1,92 +1,24 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
-import Map, { Source, Layer, Marker, MapRef } from 'react-map-gl/mapbox';
+import Map, { MapRef } from 'react-map-gl/mapbox';
 import { IncidentDetailSheet } from '../components/map/IncidentDetailSheet';
-import { MapFilterPopover } from '../components/map/MapFilterPopover';
-import { Search, Filter, ShieldAlert, Navigation, Building2, Landmark, Coffee, Train, LocateFixed, X, AlertCircle, ThumbsUp, Moon, ShieldCheck, Share2, MapPin, Play, Car, Bike, Globe, Siren, Eye, Flame, AlertTriangle, Check, Layers } from 'lucide-react';
+import { MapTopSearchBar } from '../components/map/MapTopSearchBar';
+import { MapStatusBadges } from '../components/map/MapStatusBadges';
+import { MapLayersOverlay, normalizeType } from '../components/map/MapLayersOverlay';
+import { MapFloatingControls } from '../components/map/MapFloatingControls';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { LanguageSelectorModal, SUPPORTED_LANGUAGES } from '../components/LanguageSelectorModal';
-import { FlagIcon } from '../components/FlagIcon';
+import { LanguageSelectorModal } from '../components/LanguageSelectorModal';
 import { db } from '../firebase';
-import { collection, query, onSnapshot, limit, orderBy, doc, updateDoc, arrayUnion, increment, addDoc, setDoc, serverTimestamp, getDoc, getDocs, writeBatch, where, deleteDoc } from 'firebase/firestore';
+import { collection, query, onSnapshot, limit, orderBy, doc, updateDoc, arrayUnion, increment, setDoc, serverTimestamp, getDoc, where, deleteDoc } from 'firebase/firestore';
 import { handleFirestoreError, OperationType } from '../utils/firestoreErrorHandler';
 import { useAuth } from '../contexts/AuthContext';
 import { SOSModal } from '../components/SOSModal';
 import { PanicModeOverlay } from '../components/PanicModeOverlay';
 import { GuardianModeOverlay } from '../components/GuardianModeOverlay';
 import { useAudioRecorder } from '../hooks/useAudioRecorder';
-import { isRealGPSAvailable, getDefaultCoordinates, safeWatchPosition, safeGetCurrentPosition, safeClearWatch } from '../utils/geoUtils';
+import { getDefaultCoordinates, safeWatchPosition, safeGetCurrentPosition, safeClearWatch } from '../utils/geoUtils';
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN || '';
-
-const markerStyles: Record<string, { border: string; bg: string; shadow: string; pinBg: string; pointerBg: string; textColor: string }> = {
-  roubo: { 
-    border: "border-white", 
-    bg: "bg-red-600", 
-    shadow: "shadow-[0_0_16px_rgba(239,68,68,0.85)]", 
-    pinBg: "bg-red-600", 
-    pointerBg: "bg-red-600",
-    textColor: "text-red-400" 
-  },
-  suspeito: { 
-    border: "border-white", 
-    bg: "bg-orange-500", 
-    shadow: "shadow-[0_0_16px_rgba(249,115,22,0.85)]", 
-    pinBg: "bg-orange-500", 
-    pointerBg: "bg-orange-500",
-    textColor: "text-orange-400" 
-  },
-  zeladoria: { 
-    border: "border-white", 
-    bg: "bg-cyan-500", 
-    shadow: "shadow-[0_0_16px_rgba(6,182,212,0.85)]", 
-    pinBg: "bg-cyan-500", 
-    pointerBg: "bg-cyan-500",
-    textColor: "text-cyan-400" 
-  },
-  vandalismo: { 
-    border: "border-slate-900", 
-    bg: "bg-yellow-400", 
-    shadow: "shadow-[0_0_16px_rgba(234,179,8,0.85)]", 
-    pinBg: "bg-yellow-400", 
-    pointerBg: "bg-yellow-400",
-    textColor: "text-yellow-400" 
-  },
-  outro: { 
-    border: "border-white", 
-    bg: "bg-slate-600", 
-    shadow: "shadow-[0_0_12px_rgba(148,163,184,0.7)]", 
-    pinBg: "bg-slate-600", 
-    pointerBg: "bg-slate-600",
-    textColor: "text-slate-300" 
-  },
-};
-
-const normalizeType = (type?: string) => {
-  if (!type) return 'outro';
-  const t = type.toLowerCase().trim();
-  if (t === 'roubo' || t === 'furto' || t === 'assalto' || t === 'roubo/furto') return 'roubo';
-  if (t === 'suspeito' || t === 'atividade_suspeita' || t === 'atitude_suspeita') return 'suspeito';
-  if (t === 'zeladoria' || t === 'risco' || t === 'alagamento' || t === 'perigo' || t === 'hazard') return 'zeladoria';
-  if (t === 'vandalismo' || t === 'pichacao' || t === 'depredacao') return 'vandalismo';
-  return 'outro';
-};
-
-const getMarkerIcon = (type: string) => {
-  const norm = normalizeType(type);
-  switch (norm) {
-    case 'roubo':
-      return <Siren size={15} className="text-white drop-shadow-sm" />;
-    case 'suspeito':
-      return <Eye size={15} className="text-white drop-shadow-sm" />;
-    case 'zeladoria':
-      return <AlertTriangle size={15} className="text-white drop-shadow-sm" />;
-    case 'vandalismo':
-      return <Flame size={15} className="text-slate-950 drop-shadow-sm" />;
-    default:
-      return <AlertCircle size={15} className="text-white drop-shadow-sm" />;
-  }
-};
 
 export function MapPage() {
   const { t, i18n } = useTranslation();
@@ -618,7 +550,7 @@ export function MapPage() {
     }
   };
 
-  const handleMarkerClick = (report: any) => {
+  const handleMarkerClick = useCallback((report: any) => {
     setSelectedLocation(report);
     if (mapRef.current) {
       mapRef.current.flyTo({
@@ -628,24 +560,20 @@ export function MapPage() {
         essential: true
       });
     }
-  };
+  }, []);
 
   const handleSOS = async () => {
-    console.log('handleSOS started');
     if (!user) {
-      console.log('No user, returning');
       setGeoError('Você precisa estar logado para usar o SOS.');
       setTimeout(() => setGeoError(null), 4000);
       return;
     }
     if (!userLocation) {
-      console.log('No userLocation, returning');
       setGeoError('Localização não disponível. Tente novamente em instantes.');
       setTimeout(() => setGeoError(null), 4000);
       return;
     }
 
-    console.log('Setting isSOSActive to true');
     setIsSOSActive(true);
     try {
       // Cria ID síncrono imediatamente para garantir que alertId nunca seja nulo no WhatsApp
@@ -662,16 +590,12 @@ export function MapPage() {
         status: 'active',
         createdAt: serverTimestamp()
       };
-      
-      console.log('Salvando emergencyAlerts no Firestore, id:', alertId);
+
       await setDoc(alertDocRef, alertData);
-      
-      console.log('Calling getDoc for user');
+
       const userDoc = await getDoc(doc(db, 'users', user.uid));
-      console.log('getDoc successful');
       const trustedContacts = userDoc.data()?.trustedContacts || [];
-      
-      console.log('Setting sosModalData com alertId:', alertId);
+
       setSosModalData({
         isOpen: true,
         contacts: trustedContacts,
@@ -681,26 +605,23 @@ export function MapPage() {
       });
 
       // Start audio recording asynchronously (10 segundos)
-      console.log('Starting audio recording');
       startRecording(10000).then(async (audioBase64) => {
         if (audioBase64) {
-          console.log('Audio recording finished, updating doc');
           await updateDoc(alertDocRef, { audioData: audioBase64 });
           setSosModalData(prev => ({ ...prev, audioData: audioBase64 }));
         }
-      }).catch(e => console.log('Audio recording skipped/failed', e));
-      
+      }).catch(() => {});
+
     } catch (error) {
       console.error('Error in handleSOS:', error);
       setGeoError('Erro ao enviar SOS. Tente novamente.');
       setTimeout(() => setGeoError(null), 4000);
       try {
         handleFirestoreError(error, OperationType.CREATE, 'emergencyAlerts');
-      } catch (e) {
+      } catch {
         // Prevent crash
       }
     } finally {
-      console.log('In finally block, setting isSOSActive to false');
       setIsSOSActive(false);
     }
   };
@@ -794,7 +715,7 @@ export function MapPage() {
     }
   };
 
-  const getRiskLevel = (type: string) => {
+  const getRiskLevel = useCallback((type: string) => {
     const norm = normalizeType(type);
     switch (norm) {
       case 'roubo': return t('map.riskLevels.critical', 'Crítico');
@@ -803,9 +724,9 @@ export function MapPage() {
       case 'vandalismo': return t('map.riskLevels.medium', 'Médio');
       default: return t('map.riskLevels.low', 'Baixo');
     }
-  };
+  }, [t]);
 
-  const getLabel = (type: string) => {
+  const getLabel = useCallback((type: string) => {
     const norm = normalizeType(type);
     switch (norm) {
       case 'roubo': return t('report.types.roubo', 'Roubo/Furto');
@@ -814,293 +735,69 @@ export function MapPage() {
       case 'vandalismo': return t('report.types.vandalismo', 'Vandalismo');
       default: return t('report.types.outro', 'Outro');
     }
-  };
+  }, [t]);
 
-  const markers = React.useMemo(() => {
-    const now = new Date().getTime();
-
-    return filteredReports.map((report) => {
-      const isSelected = selectedLocation?.id === report.id;
-      const isHighlighted = highlightedReportIds.includes(report.id);
-      const normType = normalizeType(report.type);
-      const style = markerStyles[normType] || markerStyles['outro'];
-      
-      // Temporal Decay Logic:
-      // - Ocorrências com mais de 24h: aplicam classe CSS 'grayscale' e opacidade reduzida, ficando em tons de cinza desbotados (alerta antigo/histórico)
-      // - Ocorrências recentes (<= 24h): exibem 100% das cores vivas e vibrantes da sua respectiva categoria
-      const reportTime = report.createdAt?.toMillis ? report.createdAt.toMillis() : now;
-      const ageInHours = (now - reportTime) / (1000 * 60 * 60);
-      
-      let opacityClass = 'opacity-100';
-      let scaleClass = isSelected ? 'scale-125 z-40' : isHighlighted ? 'scale-125 z-30' : 'hover:scale-110 z-10';
-
-      if (ageInHours > 24) {
-        // Mais de 24 horas: decaimento temporal em escala de cinza (grayscale)
-        opacityClass = isHighlighted ? 'opacity-90' : 'opacity-70 grayscale';
-        scaleClass = isSelected ? 'scale-115 z-40' : isHighlighted ? 'scale-115 z-30' : 'scale-90 hover:scale-105 z-0';
-      } else if (ageInHours > 2) {
-        // Entre 2 e 24 horas: ocorrência do dia com cores vivas
-        opacityClass = 'opacity-95';
-      }
-
-      const isGroup = report.visibility === 'group';
-      return (
-        <Marker 
-          key={report.id} 
-          longitude={report.location.lng} 
-          latitude={report.location.lat} 
-          anchor="bottom"
-          onClick={e => {
-            e.originalEvent.stopPropagation();
-            handleMarkerClick(report);
-          }}
-        >
-          <div 
-            className={`flex flex-col items-center cursor-pointer transition-all duration-300 ${scaleClass} ${opacityClass}`}
-          >
-            <div className={`relative w-8 h-8 rounded-full border-2 ${style.border} ${style.pinBg} ${style.shadow} flex items-center justify-center transition-all ${
-              isHighlighted ? 'ring-4 ring-blue-400 ring-offset-2 ring-offset-slate-900 shadow-[0_0_24px_rgba(59,130,246,0.9)] animate-bounce' : ''
-            }`}>
-              {isHighlighted && (
-                <span className="absolute -inset-3 rounded-full bg-blue-500/50 animate-ping pointer-events-none" />
-              )}
-              {getMarkerIcon(normType)}
-              {isGroup && (
-                <span className="absolute -top-1 -right-1 text-[8px] bg-slate-900 border border-slate-700 rounded-full px-0.5 leading-none">🔒</span>
-              )}
-            </div>
-            {/* Pointer point at base */}
-            <div className={`w-2 h-2 -mt-1 rotate-45 ${style.pointerBg} border-r-2 border-b-2 ${style.border}`} />
-            
-            {/* Show badge when selected OR highlighted from focus button */}
-            {isSelected ? (
-              <span className="mt-1 text-[10px] font-bold text-white drop-shadow-md bg-slate-950/95 px-2 py-0.5 rounded-md border border-slate-700 whitespace-nowrap animate-fade-in pointer-events-none">
-                {isGroup ? `🔒 ${getLabel(normType)}` : getLabel(normType)}
-              </span>
-            ) : isHighlighted ? (
-              <span className="mt-1 text-[10px] font-bold text-blue-200 drop-shadow-md bg-slate-950/95 px-2 py-0.5 rounded-full border border-blue-500/70 whitespace-nowrap animate-fade-in pointer-events-none flex items-center gap-1 shadow-xl">
-                <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
-                {report.location?.address?.split(',')[0] || getLabel(normType)}
-              </span>
-            ) : null}
-          </div>
-        </Marker>
-      );
-    });
-  }, [filteredReports, selectedLocation, highlightedReportIds]);
+  const isRTL = i18n.language === 'ar' || (typeof document !== 'undefined' && document.documentElement.dir === 'rtl');
 
   return (
     <div className="relative w-full h-full bg-slate-900">
-      {/* Search Bar Overlay */}
-      <div className="absolute top-0 left-0 right-0 px-3.5 sm:px-4 py-3 pt-[calc(0.75rem+env(safe-area-inset-top))] z-30 flex items-center gap-1.5 sm:gap-2 max-w-full">
-        <div className="flex-1 min-w-0 relative">
-          <div className="bg-slate-900/95 backdrop-blur-md rounded-2xl shadow-lg flex items-center px-3 sm:px-3.5 h-11 border border-slate-700/50 transition-all focus-within:border-blue-500/50 focus-within:bg-slate-900">
-            <Search size={18} className="text-blue-400 mr-2 shrink-0" />
-            <input 
-              ref={searchInputRef}
-              type="text" 
-              value={searchQuery}
-              onChange={handleSearchInput}
-              onFocus={() => {
-                if (searchResults.length > 0 || (searchQuery.trim().length >= 3 && !selectedSearchPlace)) {
-                  setShowSearchDropdown(true);
-                }
-              }}
-              onKeyDown={handleKeyDown}
-              placeholder={t('map.searchPlaceholder', 'Buscar local ou endereço...')} 
-              className="flex-1 min-w-0 w-full outline-none bg-transparent text-xs sm:text-sm text-slate-100 placeholder-slate-400 font-medium truncate"
-            />
-            {searchQuery && (
-              <button 
-                onClick={() => { 
-                  setSearchQuery(''); 
-                  setSearchResults([]); 
-                  setShowSearchDropdown(false);
-                  setSelectedSearchPlace(null);
-                }} 
-                className="text-slate-400 hover:text-white transition-colors p-1 shrink-0"
-                title="Limpar busca"
-              >
-                <X size={16} />
-              </button>
-            )}
-          </div>
+      <MapTopSearchBar
+        searchInputRef={searchInputRef}
+        searchQuery={searchQuery}
+        searchResults={searchResults}
+        isSearching={isSearching}
+        showSearchDropdown={showSearchDropdown}
+        selectedSearchPlace={selectedSearchPlace}
+        activeFilter={activeFilter}
+        showFilters={showFilters}
+        showHeatmap={showHeatmap}
+        isRTL={isRTL}
+        onSearchInput={handleSearchInput}
+        onFocusSearch={() => {
+          if (searchResults.length > 0 || (searchQuery.trim().length >= 3 && !selectedSearchPlace)) {
+            setShowSearchDropdown(true);
+          }
+        }}
+        onKeyDown={handleKeyDown}
+        onClearSearch={() => {
+          setSearchQuery('');
+          setSearchResults([]);
+          setShowSearchDropdown(false);
+          setSelectedSearchPlace(null);
+        }}
+        onCloseDropdown={() => setShowSearchDropdown(false)}
+        onSelectPlace={handleSelectPlace}
+        onOpenLangModal={() => setIsLangModalOpen(true)}
+        onToggleFilters={() => setShowFilters(!showFilters)}
+        onCloseFilters={() => setShowFilters(false)}
+        onSelectFilter={(type) => {
+          handleSelectFilter(type);
+          setShowFilters(false);
+        }}
+        onClearFilter={() => {
+          setActiveFilter(null);
+          setShowFilters(false);
+        }}
+        onToggleHeatmap={() => {
+          setShowHeatmap(!showHeatmap);
+          setShowFilters(false);
+        }}
+      />
 
-          {/* Autocomplete Dropdown */}
-          {showSearchDropdown && (
-            <>
-              {/* Invisible backdrop to dismiss dropdown on tap outside */}
-              <div 
-                className="fixed inset-0 z-40 bg-transparent" 
-                onClick={() => setShowSearchDropdown(false)} 
-              />
-              <div className="absolute top-full left-0 right-0 mt-2 bg-slate-900 border border-slate-700/80 rounded-xl shadow-2xl overflow-hidden z-50 max-h-60 overflow-y-auto">
-                {isSearching ? (
-                  <div className="px-4 py-3.5 flex items-center justify-center gap-2 text-slate-400">
-                    <div className="w-4 h-4 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
-                    <span className="text-xs">{t('map.searching', 'Buscando locais...')}</span>
-                  </div>
-                ) : searchResults.length > 0 ? (
-                  searchResults.map((place) => (
-                    <button
-                      key={place.id}
-                      onClick={() => handleSelectPlace(place)}
-                      className="w-full text-left px-4 py-3 hover:bg-slate-800 border-b border-slate-800 last:border-0 flex items-start gap-3 transition-colors cursor-pointer"
-                    >
-                      <MapPin size={18} className="text-blue-400 shrink-0 mt-0.5" />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium text-white line-clamp-1">{place.text}</p>
-                        <p className="text-xs text-slate-400 line-clamp-1">{place.place_name}</p>
-                      </div>
-                    </button>
-                  ))
-                ) : (searchQuery.trim().length >= 3 && !selectedSearchPlace) ? (
-                  <div className="px-4 py-4 text-center">
-                    <p className="text-sm text-slate-300">{t('map.noLocationFound', 'Nenhum local encontrado.')}</p>
-                    <p className="text-xs text-slate-500 mt-1">{t('map.simplifySearch', 'Tente simplificar a busca (ex: apenas rua e cidade).')}</p>
-                  </div>
-                ) : null}
-              </div>
-            </>
-          )}
-        </div>
-        <div className="flex items-center gap-1.5 shrink-0">
-          {(() => {
-            const currentLangCode = i18n.language || 'pt';
-            const currentLangObj = SUPPORTED_LANGUAGES.find(l => currentLangCode.startsWith(l.code)) || SUPPORTED_LANGUAGES[0];
-            return (
-              <button 
-                onClick={() => setIsLangModalOpen(true)}
-                className="bg-slate-900/95 backdrop-blur-md h-11 px-2.5 rounded-2xl shadow-lg transition-colors border border-slate-700/50 hover:bg-slate-800 text-slate-300 hover:text-white flex items-center justify-center gap-1.5 shrink-0"
-                title={t('settings.language', 'Idioma')}
-                aria-label={t('settings.language', 'Idioma')}
-              >
-                <FlagIcon code={currentLangObj.flagCode || currentLangObj.code} size="sm" />
-                <span className="text-[11px] font-bold uppercase text-slate-200">
-                  {currentLangObj.code}
-                </span>
-              </button>
-            );
-          })()}
+      <MapStatusBadges
+        geoError={geoError}
+        activeFilter={activeFilter}
+        showHeatmap={showHeatmap}
+        showFilteredList={showFilteredList}
+        hasSelectedLocation={Boolean(selectedLocation)}
+        filteredReports={filteredReports}
+        onFocusFilteredReports={handleFocusFilteredReports}
+        onDisableHeatmap={() => setShowHeatmap(false)}
+        onCloseFilteredList={() => setShowFilteredList(false)}
+        onSelectFilteredReport={handleMarkerClick}
+        getLabel={getLabel}
+      />
 
-          <div className="relative">
-            <button 
-              onClick={() => setShowFilters(!showFilters)}
-              className={`bg-slate-900/95 backdrop-blur-md h-11 w-11 rounded-2xl shadow-lg transition-all border flex items-center justify-center relative shrink-0 ${
-                activeFilter && showHeatmap
-                  ? 'text-orange-400 border-orange-500 shadow-[0_0_15px_rgba(249,115,22,0.4)]'
-                  : showHeatmap
-                  ? 'text-orange-400 border-orange-500/70 shadow-[0_0_12px_rgba(249,115,22,0.35)]'
-                  : activeFilter
-                  ? 'text-blue-400 border-blue-500/70 shadow-[0_0_12px_rgba(59,130,246,0.35)]'
-                  : 'text-slate-400 border-slate-700/50 hover:bg-slate-800'
-              }`}
-              title={t('map.filters.title', 'Filtros')}
-              aria-label={t('map.filters.title', 'Filtros')}
-            >
-              <Filter size={18} />
-              {(activeFilter || showHeatmap) && (
-                <span className={`absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full ring-2 ring-slate-900 animate-pulse ${
-                  showHeatmap ? 'bg-orange-500' : 'bg-blue-500'
-                }`} />
-              )}
-            </button>
-          
-          <MapFilterPopover
-            isOpen={showFilters}
-            activeFilter={activeFilter}
-            showHeatmap={showHeatmap}
-            isRTL={i18n.language === 'ar' || (typeof document !== 'undefined' && document.documentElement.dir === 'rtl')}
-            onClose={() => setShowFilters(false)}
-            onSelectFilter={(type) => {
-              handleSelectFilter(type);
-              setShowFilters(false);
-            }}
-            onClearFilter={() => {
-              setActiveFilter(null);
-              setShowFilters(false);
-            }}
-            onToggleHeatmap={() => {
-              setShowHeatmap(!showHeatmap);
-              setShowFilters(false);
-            }}
-          />
-          </div>
-        </div>
-      </div>
-
-      {/* Error Toast */}
-      {geoError && (
-        <div className="absolute top-20 left-4 right-4 z-50 bg-red-100 border-l-4 border-red-500 text-red-700 p-4 rounded shadow-md animate-fade-in">
-          <p className="font-bold">{t('map.gpsError', 'Erro de GPS')}</p>
-          <p className="text-sm">{geoError}</p>
-        </div>
-      )}
-
-      {/* Floating Active Filter Status Badge (Interativo com clique para focar) */}
-      {activeFilter && (
-        <div className="absolute top-[calc(4.5rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-20 animate-fade-in pointer-events-auto">
-          <button
-            onClick={handleFocusFilteredReports}
-            disabled={filteredReports.length === 0}
-            className={`group bg-slate-950/95 backdrop-blur-md border px-3.5 py-1.5 rounded-full shadow-2xl flex items-center gap-2 text-xs transition-all duration-200 select-none ${
-              filteredReports.length > 0 
-                ? 'cursor-pointer hover:scale-105 active:scale-95 hover:bg-slate-900 border-slate-700/80 hover:border-blue-500/70 shadow-blue-950/30' 
-                : 'opacity-75 cursor-default border-slate-800'
-            }`}
-            title={filteredReports.length > 0 ? t('map.tapToLocate', 'Toque para enquadrar no mapa') : undefined}
-          >
-            <span className={`w-2.5 h-2.5 rounded-full shrink-0 animate-pulse ${
-              activeFilter === 'roubo' ? 'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.9)]' :
-              activeFilter === 'suspeito' ? 'bg-orange-500 shadow-[0_0_8px_rgba(249,115,22,0.9)]' :
-              activeFilter === 'zeladoria' ? 'bg-cyan-400 shadow-[0_0_8px_rgba(6,182,212,0.9)]' :
-              activeFilter === 'vandalismo' ? 'bg-yellow-400 shadow-[0_0_8px_rgba(234,179,8,0.9)]' : 'bg-slate-400'
-            }`} />
-            <span className="text-slate-200 font-medium whitespace-nowrap">
-              {filteredReports.length === 0 
-                ? t('map.noReportsInFilter', 'Nenhum alerta deste tipo nesta área')
-                : `${filteredReports.length} ${filteredReports.length === 1 ? t('map.reportCountOne', 'alerta exibido') : t('map.reportCountMany', 'alertas exibidos')}`
-              }
-            </span>
-            {filteredReports.length > 0 && (
-              <span className="flex items-center gap-1 pl-1 text-[11px] text-blue-400 group-hover:text-blue-300 font-semibold border-l border-slate-700/70">
-                <MapPin size={12} className="shrink-0 transition-transform group-hover:-translate-y-0.5" />
-                <span className="hidden xs:inline sm:inline">{t('map.viewOnMap', 'Ver no mapa')}</span>
-              </span>
-            )}
-          </button>
-        </div>
-      )}
-
-      {/* Floating Active Heatmap Status Badge */}
-      {showHeatmap && !activeFilter && (
-        <div className="absolute top-[calc(4.5rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-20 animate-fade-in pointer-events-auto">
-          <div className="bg-slate-950/95 backdrop-blur-md border border-orange-500/50 px-3.5 py-1.5 rounded-full shadow-xl shadow-orange-950/30 flex items-center gap-2 text-xs">
-            <span className="w-2.5 h-2.5 rounded-full bg-orange-500 shadow-[0_0_8px_rgba(249,115,22,0.9)] animate-pulse" />
-            <span className="text-white font-semibold flex items-center gap-1.5 whitespace-nowrap">
-              <Flame size={14} className="text-orange-400" />
-              Mapa de Calor Ativo
-            </span>
-            <div className="hidden sm:flex items-center gap-1 text-[10px] pl-1.5 border-l border-slate-700">
-              <span className="w-2 h-2 rounded-full bg-yellow-400 inline-block" />
-              <span className="text-slate-300">Atenção</span>
-              <span className="w-2 h-2 rounded-full bg-orange-500 inline-block ml-1" />
-              <span className="text-orange-300">Risco</span>
-              <span className="w-2 h-2 rounded-full bg-red-600 inline-block ml-1" />
-              <span className="text-red-400 font-bold">Alto Perigo</span>
-            </div>
-            <button 
-              onClick={() => setShowHeatmap(false)}
-              className="text-slate-400 hover:text-white ml-1 p-0.5 rounded hover:bg-slate-800 transition-colors"
-              title="Desativar Mapa de Calor"
-            >
-              <X size={12} />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Map */}
       <Map
         ref={mapRef}
         reuseMaps
@@ -1117,234 +814,45 @@ export function MapPage() {
         style={{ width: '100%', height: '100%' }}
         onError={(e) => console.warn('Mapbox warning:', e.error?.message || 'Erro no mapa')}
       >
-        {/* Custom User Location Marker */}
-        {userLocation && (
-          <Marker longitude={userLocation.lng} latitude={userLocation.lat} anchor="center">
-            <div className="relative flex items-center justify-center">
-              <div className="absolute w-12 h-12 bg-blue-500/30 rounded-full animate-ping" />
-              <div className="relative w-4 h-4 bg-blue-500 border-[2px] border-white rounded-full shadow-[0_0_15px_rgba(59,130,246,0.8)]" />
-            </div>
-          </Marker>
-        )}
-
-        {isMapLoaded && showHeatmap && (
-          <Source id="heatmap-source" type="geojson" data={heatmapData as any}>
-            <Layer
-              id="heatmap-layer"
-              type="heatmap"
-              paint={{
-                'heatmap-weight': [
-                  'interpolate',
-                  ['linear'],
-                  ['get', 'weight'],
-                  0, 0.4,
-                  1, 1.2,
-                  2, 2.2
-                ],
-                'heatmap-intensity': [
-                  'interpolate',
-                  ['linear'],
-                  ['zoom'],
-                  0, 1.3,
-                  9, 2.0,
-                  13, 3.2,
-                  15, 4.8,
-                  18, 6.5
-                ],
-                'heatmap-color': [
-                  'interpolate',
-                  ['linear'],
-                  ['heatmap-density'],
-                  0, 'rgba(0,0,0,0)',
-                  0.12, 'rgba(37,99,235,0.3)',
-                  0.25, 'rgba(234,179,8,0.7)',
-                  0.45, 'rgba(249,115,22,0.92)',
-                  0.70, 'rgba(239,68,68,0.98)',
-                  0.90, 'rgba(220,38,38,1)',
-                  1.0, 'rgba(153,27,27,1)'
-                ],
-                'heatmap-radius': [
-                  'interpolate',
-                  ['linear'],
-                  ['zoom'],
-                  0, 12,
-                  9, 26,
-                  12, 45,
-                  14, 65,
-                  16, 90,
-                  18, 120
-                ],
-                'heatmap-opacity': 0.88
-              }}
-            />
-          </Source>
-        )}
-
-        {/* Custom Glowing Markers */}
-        {markers}
-
-        {/* Selected Search Location Pin */}
-        {selectedSearchPlace && (
-          <Marker 
-            longitude={selectedSearchPlace.center[0]} 
-            latitude={selectedSearchPlace.center[1]} 
-            anchor="bottom"
-            style={{ zIndex: 60 }}
-          >
-            <div className="relative flex flex-col items-center group cursor-pointer animate-fade-in select-none">
-              <div className="w-10 h-10 bg-blue-600 border-2 border-white rounded-full shadow-[0_0_20px_rgba(37,99,235,0.9)] flex items-center justify-center text-white">
-                <MapPin size={22} className="fill-white" />
-              </div>
-              <div className="w-2.5 h-2.5 -mt-1 rotate-45 bg-blue-600 border-r-2 border-b-2 border-white" />
-              <div className="mt-1 bg-slate-950/95 text-white text-xs font-bold px-3 py-1 rounded-lg border border-blue-500/60 shadow-xl flex items-center gap-1.5 whitespace-nowrap">
-                <span className="w-2 h-2 rounded-full bg-blue-400 animate-ping" />
-                <span className="max-w-[200px] truncate">{selectedSearchPlace.text}</span>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setSelectedSearchPlace(null);
-                  }}
-                  className="ml-1 text-slate-400 hover:text-white p-0.5 rounded hover:bg-slate-800"
-                  title="Remover ponto"
-                >
-                  <X size={12} />
-                </button>
-              </div>
-            </div>
-          </Marker>
-        )}
-        {/* Viatura / Tático Móvel Markers */}
-        {activePatrols.map((patrol) => {
-          if (!patrol.location || !patrol.location.lat || !patrol.location.lng) return null;
-          return (
-            <Marker 
-              key={patrol.id} 
-              longitude={patrol.location.lng} 
-              latitude={patrol.location.lat} 
-              anchor="center"
-              style={{ zIndex: 50 }}
-            >
-              <div className="relative flex flex-col items-center justify-center">
-                <div className="absolute w-12 h-12 bg-blue-500/30 rounded-full animate-ping" />
-                <div className="relative w-10 h-10 bg-slate-900 border-2 border-blue-500 rounded-full shadow-[0_0_15px_rgba(59,130,246,0.8)] flex items-center justify-center">
-                  {patrol.vehicleType === 'motorcycle' ? (
-                    <Bike size={20} className="text-blue-400" />
-                  ) : (
-                    <Car size={20} className="text-blue-400" />
-                  )}
-                </div>
-                <span className="mt-1 bg-slate-900/90 text-blue-400 text-[9px] font-bold px-2 py-0.5 rounded border border-blue-500/50 uppercase">
-                  {patrol.vehicleType === 'motorcycle' ? t('map.patrolMotorcycle', 'Tático Móvel') : t('map.patrolCar', 'Viatura')}
-                </span>
-              </div>
-            </Marker>
-          );
-        })}
+        <MapLayersOverlay
+          userLocation={userLocation}
+          isMapLoaded={isMapLoaded}
+          showHeatmap={showHeatmap}
+          heatmapData={heatmapData}
+          filteredReports={filteredReports}
+          selectedLocation={selectedLocation}
+          highlightedReportIds={highlightedReportIds}
+          selectedSearchPlace={selectedSearchPlace}
+          activePatrols={activePatrols}
+          onMarkerClick={handleMarkerClick}
+          onClearSearchPlace={() => setSelectedSearchPlace(null)}
+          getLabel={getLabel}
+        />
       </Map>
 
-      {/* Floating Action Buttons */}
-      <div className={`absolute right-3.5 sm:right-4 flex flex-col gap-3.5 z-30 items-center transition-all duration-300 ${selectedLocation ? 'opacity-0 pointer-events-none translate-x-12 bottom-24' : 'opacity-100 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] translate-x-0'}`}>
-        <button 
-          onClick={() => setIsGuardianMode(true)}
-          className="bg-blue-600 text-white w-14 h-14 rounded-2xl shadow-xl shadow-blue-950/40 border border-blue-400/40 hover:bg-blue-500 transition-all active:scale-90 flex items-center justify-center touch-manipulation select-none"
-          aria-label={t('map.buttons.guardian', 'Meu Guardião')}
-          title={t('map.buttons.guardian', 'Meu Guardião (Acompanhamento)')}
-        >
-          <ShieldCheck size={28} className="drop-shadow-sm" />
-        </button>
-        <button 
-          onClick={() => setIsPanicMode(true)}
-          className="bg-slate-900/95 backdrop-blur-md text-slate-200 w-14 h-14 rounded-2xl shadow-xl shadow-black/50 border border-slate-700/80 hover:bg-slate-800 hover:text-white transition-all active:scale-90 flex items-center justify-center touch-manipulation select-none"
-          aria-label={t('map.buttons.panic', 'Modo Pânico (Tela Escura)')}
-          title={t('map.buttons.panic', 'Modo Pânico (Tela Escura)')}
-        >
-          <Moon size={26} className="drop-shadow-sm" />
-        </button>
-        <button 
-          onClick={handleSOS}
-          disabled={isSOSActive}
-          className={`bg-red-600 text-white w-14 h-14 rounded-2xl shadow-xl shadow-red-950/50 border border-red-400/50 hover:bg-red-500 transition-all active:scale-90 flex flex-col items-center justify-center touch-manipulation select-none ${isSOSActive ? 'opacity-50 cursor-not-allowed' : 'animate-pulse ring-2 ring-red-500/40'}`}
-          aria-label={t('map.buttons.sos', 'SOS Emergência')}
-          title={t('map.buttons.sos', 'SOS Emergência')}
-        >
-          <ShieldAlert size={22} className="drop-shadow-sm" />
-          <span className="text-[10px] font-black tracking-wider leading-none mt-1">S.O.S</span>
-        </button>
-        <button 
-          onClick={triggerGPS}
-          className="bg-slate-900/95 backdrop-blur-md text-blue-400 w-14 h-14 rounded-2xl shadow-xl shadow-black/50 border border-slate-700/80 hover:bg-slate-800 hover:text-blue-300 transition-all active:scale-90 flex items-center justify-center touch-manipulation select-none"
-          aria-label={t('map.buttons.myLocation', 'Minha Localização')}
-          title={t('map.buttons.myLocation', 'Minha Localização')}
-        >
-          <LocateFixed size={28} className="drop-shadow-sm" />
-        </button>
-      </div>
+      <MapFloatingControls
+        hasSelectedLocation={Boolean(selectedLocation)}
+        isSOSActive={isSOSActive}
+        onOpenGuardian={() => setIsGuardianMode(true)}
+        onOpenPanic={() => setIsPanicMode(true)}
+        onTriggerSOS={handleSOS}
+        onTriggerGPS={triggerGPS}
+      />
 
-      <PanicModeOverlay 
-        isActive={isPanicMode} 
-        onDeactivate={() => setIsPanicMode(false)} 
+      <PanicModeOverlay
+        isActive={isPanicMode}
+        onDeactivate={() => setIsPanicMode(false)}
         onTriggerSOS={() => {
           setIsPanicMode(false);
           handleSOS();
-        }} 
+        }}
       />
 
-      <GuardianModeOverlay 
+      <GuardianModeOverlay
         isActive={isGuardianMode}
         onDeactivate={() => setIsGuardianMode(false)}
         location={userLocation}
       />
-
-      {/* Quick switcher/list for filtered reports when focused */}
-      {showFilteredList && filteredReports.length > 1 && !selectedLocation && (
-        <div className="absolute bottom-[calc(5.75rem+env(safe-area-inset-bottom))] left-4 right-20 max-w-sm z-30 bg-slate-950/95 backdrop-blur-md border border-slate-700/80 rounded-2xl p-3 shadow-2xl animate-fade-in">
-          <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-800">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                activeFilter === 'roubo' ? 'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.8)]' :
-                activeFilter === 'suspeito' ? 'bg-orange-500 shadow-[0_0_8px_rgba(249,115,22,0.8)]' :
-                activeFilter === 'zeladoria' ? 'bg-cyan-400 shadow-[0_0_8px_rgba(6,182,212,0.8)]' :
-                activeFilter === 'vandalismo' ? 'bg-yellow-400 shadow-[0_0_8px_rgba(234,179,8,0.8)]' : 'bg-blue-400'
-              }`} />
-              <span className="text-xs font-bold text-white truncate">
-                {filteredReports.length} {t('map.alertsFoundOnMap', 'alertas localizados no mapa')}
-              </span>
-            </div>
-            <button
-              onClick={() => setShowFilteredList(false)}
-              className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors shrink-0"
-              title="Fechar"
-            >
-              <X size={14} />
-            </button>
-          </div>
-
-          <div className="flex flex-col gap-1.5 max-h-40 overflow-y-auto pr-1">
-            {filteredReports.map((report, idx) => (
-              <button
-                key={report.id}
-                onClick={() => handleMarkerClick(report)}
-                className="w-full text-left p-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-blue-500/50 transition-all flex items-center justify-between group cursor-pointer"
-              >
-                <div className="min-w-0 flex-1 pr-2">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 shrink-0">
-                      #{idx + 1}
-                    </span>
-                    <p className="text-xs font-semibold text-slate-200 truncate group-hover:text-white">
-                      {report.location?.address || getLabel(report.type)}
-                    </p>
-                  </div>
-                </div>
-                <div className="shrink-0 flex items-center gap-1 text-[11px] font-semibold text-blue-400 group-hover:text-blue-300">
-                  <span>{t('map.view', 'Ver')}</span>
-                  <Navigation size={12} />
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* Bottom Sheet Summary */}
       <IncidentDetailSheet
