@@ -1,0 +1,97 @@
+import React, { useRef } from 'react';
+import { MapPin, Search, X, Loader2 } from 'lucide-react';
+import { SearchSuggestion } from '../../utils/routeUtils';
+
+interface RouteSearchBarProps {
+  searchQuery: string;
+  searchResults: SearchSuggestion[];
+  isSearching?: boolean;
+  onSearchChange: (value: string) => void;
+  onClear: () => void;
+  onSelectResult: (result: SearchSuggestion) => void;
+  onDismissResults: () => void;
+}
+
+export function RouteSearchBar({
+  searchQuery,
+  searchResults,
+  isSearching = false,
+  onSearchChange,
+  onClear,
+  onSelectResult,
+  onDismissResults,
+}: RouteSearchBarProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  return (
+    <div className="absolute top-3 left-3 right-3 z-20">
+      <div className="bg-slate-950/90 backdrop-blur-md rounded-2xl shadow-xl border border-slate-700/70 flex items-center pl-3.5 pr-1 h-12 relative">
+        <MapPin size={18} className="text-blue-400 shrink-0 mr-2.5" />
+        <input
+          ref={inputRef}
+          type="text"
+          placeholder="Para onde vamos?"
+          value={searchQuery}
+          onChange={(e) => onSearchChange(e.target.value)}
+          className="flex-1 min-w-0 bg-transparent text-sm text-white placeholder-slate-400 outline-none truncate"
+          aria-label="Buscar destino da rota"
+        />
+
+        {isSearching && (
+          <Loader2
+            size={16}
+            className="text-blue-400 animate-spin shrink-0 mr-2"
+          />
+        )}
+
+        {searchQuery && (
+          <button
+            type="button"
+            onClick={() => {
+              onClear();
+              inputRef.current?.focus();
+            }}
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-400 hover:text-white rounded-xl transition-colors cursor-pointer shrink-0"
+            aria-label="Limpar destino"
+            title="Limpar destino"
+          >
+            <X size={16} />
+          </button>
+        )}
+      </div>
+
+      {searchResults.length > 0 && (
+        <>
+          <div
+            className="fixed inset-0 z-10"
+            onClick={onDismissResults}
+            aria-hidden="true"
+          />
+          <div className="relative z-20 mt-2 bg-slate-950/95 backdrop-blur-xl border border-slate-700/70 rounded-2xl shadow-2xl overflow-hidden max-h-60 overflow-y-auto divide-y divide-slate-800/80">
+            {searchResults.map((result) => (
+              <button
+                key={result.id}
+                type="button"
+                onClick={() => {
+                  inputRef.current?.blur();
+                  onSelectResult(result);
+                }}
+                className="w-full text-left px-3.5 py-2.5 min-h-[44px] hover:bg-slate-800/80 active:bg-slate-800 transition-colors flex items-center gap-3 cursor-pointer"
+              >
+                <Search size={15} className="text-blue-400 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-white truncate">
+                    {result.text}
+                  </p>
+                  <p className="text-xs text-slate-400 truncate">
+                    {result.place_name}
+                  </p>
+                </div>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

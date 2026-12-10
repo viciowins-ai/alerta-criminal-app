@@ -13,7 +13,7 @@ export function Layout() {
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
-  const isMapPage = location.pathname === '/';
+  const isMapPage = location.pathname === '/' || location.pathname === '/route';
   const hideBottomNav = ['/login', '/dashboard', '/report'].includes(location.pathname);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
 
