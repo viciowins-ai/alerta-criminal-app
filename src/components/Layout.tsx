@@ -4,6 +4,7 @@ import { Map, Navigation, Plus, User, Users, WifiOff } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { useTranslation } from 'react-i18next';
+import { useAppBadgeSync } from '../hooks/useAppBadgeSync';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -13,6 +14,7 @@ export function Layout() {
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
+  useAppBadgeSync();
   const isMapPage = location.pathname === '/' || location.pathname === '/route';
   const hideBottomNav = ['/login', '/dashboard', '/report', '/route'].includes(location.pathname);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);

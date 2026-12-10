@@ -202,21 +202,68 @@ async function startServer() {
   // 🔥 PUSH NOTIFICATIONS API
   // --------------------------------------------------------------------------
   
-  // Endpoint to save a push subscription
+  // Endpoint to save a push subscription (deduplicated per endpoint)
   app.post('/api/push/subscribe', verifyFirebaseToken, async (req, res) => {
     try {
       const subscription = req.body;
       const uid = (req as any).user.uid;
 
-      console.log(`Nova inscrição de Push recebida para o usuário: ${uid}`);
+      if (!subscription?.endpoint) {
+        return res.status(400).json({ error: 'Inscrição push inválida (endpoint ausente).' });
+      }
+
+      console.log(`Inscrição de Push sincronizada para o usuário: ${uid}`);
       
       const db = admin.firestore();
-      await db.collection('users').doc(uid).collection('pushSubscriptions').add(subscription);
+      const subsRef = db.collection('users').doc(uid).collection('pushSubscriptions');
+      const existingSnap = await subsRef.where('endpoint', '==', subscription.endpoint).get();
+
+      if (existingSnap.empty) {
+        await subsRef.add({
+          ...subscription,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+      } else {
+        const [primaryDoc, ...duplicates] = existingSnap.docs;
+        await primaryDoc.ref.set(
+          {
+            ...subscription,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          },
+          { merge: true }
+        );
+        await Promise.all(duplicates.map((docSnap) => docSnap.ref.delete()));
+      }
 
       res.status(201).json({ message: 'Inscrição realizada com sucesso' });
     } catch (error) {
       console.error('Erro ao salvar inscrição push:', error);
       res.status(500).json({ error: 'Falha ao salvar inscrição' });
+    }
+  });
+
+  // Endpoint to remove a push subscription when disabled on this device
+  app.post('/api/push/unsubscribe', verifyFirebaseToken, async (req, res) => {
+    try {
+      const { endpoint } = req.body || {};
+      const uid = (req as any).user.uid;
+      if (!endpoint) {
+        return res.status(400).json({ error: 'Endpoint obrigatório.' });
+      }
+
+      const db = admin.firestore();
+      const subsSnap = await db
+        .collection('users')
+        .doc(uid)
+        .collection('pushSubscriptions')
+        .where('endpoint', '==', endpoint)
+        .get();
+
+      await Promise.all(subsSnap.docs.map((d) => d.ref.delete()));
+      res.status(200).json({ message: 'Inscrição removida com sucesso' });
+    } catch (error) {
+      console.error('Erro ao remover inscrição push:', error);
+      res.status(500).json({ error: 'Falha ao remover inscrição' });
     }
   });
 
@@ -288,13 +335,16 @@ async function startServer() {
             emailBccList.push(userData.email);
         }
 
+        const isPushEnabled = userData.notificationSettings?.push ?? true;
+        if (!isPushEnabled) continue;
+
         const subsSnapshot = await userDoc.ref.collection('pushSubscriptions').get();
         for (const subDoc of subsSnapshot.docs) {
           const subscription = subDoc.data();
           try {
             await webPush.sendNotification(
               subscription as any,
-              JSON.stringify({ title, body, url })
+              JSON.stringify({ title, body, url, reportId })
             );
             sendCount++;
           } catch (err: any) {

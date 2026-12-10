@@ -12,13 +12,27 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
-messaging.onBackgroundMessage(function(payload) {
-  console.log('[firebase-messaging-sw.js] Received background message ', payload);
+messaging.onBackgroundMessage(async function(payload) {
   const notificationTitle = payload.notification?.title || 'Alerta Criminal';
   const notificationOptions = {
     body: payload.notification?.body || 'Você tem uma nova notificação.',
-    icon: '/icon-192-v2.png'
+    icon: '/pwa-192x192.png',
+    badge: '/favicon-32x32.png',
+    tag: payload.data?.reportId ? `alerta-report-${payload.data.reportId}` : `alerta-${Date.now()}`,
+    renotify: true,
+    data: {
+      url: payload.data?.url || '/'
+    }
   };
 
-  self.registration.showNotification(notificationTitle, notificationOptions);
+  await self.registration.showNotification(notificationTitle, notificationOptions);
+
+  try {
+    if (self.navigator && typeof self.navigator.setAppBadge === 'function') {
+      const notifications = await self.registration.getNotifications();
+      await self.navigator.setAppBadge(Math.max(1, notifications.length));
+    }
+  } catch (e) {
+    // ignore unsupported Badging API
+  }
 });
