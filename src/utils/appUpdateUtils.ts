@@ -74,11 +74,46 @@ export async function clearAppCacheAndUpdate(
     // ignore CacheStorage errors
   }
 
+  // Force browser HTTP cache to fetch fresh HTML and SW script
+  try {
+    await Promise.all([
+      fetch('/index.html', { cache: 'reload' }).catch(() => undefined),
+      fetch('/sw.js', { cache: 'reload' }).catch(() => undefined),
+    ]);
+  } catch {
+    // ignore network errors when offline
+  }
+
   try {
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       const registrations = await navigator.serviceWorker.getRegistrations();
-      const targetWaiting =
+      await Promise.all(
+        registrations.map((reg) => reg.update().catch(() => undefined))
+      );
+
+      let targetWaiting =
         waitingWorker || registrations.find((reg) => Boolean(reg.waiting))?.waiting || null;
+
+      if (!targetWaiting) {
+        const installingWorker = registrations.find((reg) => Boolean(reg.installing))?.installing;
+        if (installingWorker) {
+          await new Promise<void>((resolve) => {
+            let settled = false;
+            const finish = () => {
+              if (settled) return;
+              settled = true;
+              resolve();
+            };
+            installingWorker.addEventListener('statechange', () => {
+              if (installingWorker.state === 'installed' || installingWorker.state === 'activated') {
+                targetWaiting = installingWorker;
+                finish();
+              }
+            });
+            setTimeout(finish, 1200);
+          });
+        }
+      }
 
       if (targetWaiting) {
         await new Promise<void>((resolve) => {
@@ -90,14 +125,10 @@ export async function clearAppCacheAndUpdate(
             resolve();
           };
           navigator.serviceWorker.addEventListener('controllerchange', finish);
-          targetWaiting.postMessage({ type: 'SKIP_WAITING' });
-          setTimeout(finish, 600);
+          targetWaiting!.postMessage({ type: 'SKIP_WAITING' });
+          setTimeout(finish, 800);
         });
       }
-
-      await Promise.all(
-        registrations.map((reg) => reg.update().catch(() => undefined))
-      );
     }
   } catch {
     // ignore ServiceWorker update errors

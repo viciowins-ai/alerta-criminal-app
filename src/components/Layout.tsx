@@ -15,8 +15,9 @@ export function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
   useAppBadgeSync();
-  const isMapPage = location.pathname === '/' || location.pathname === '/route';
-  const hideBottomNav = ['/login', '/dashboard', '/report', '/route'].includes(location.pathname);
+  const currentPath = location.pathname.replace(/\/+$/, '') || '/';
+  const isMapPage = currentPath === '/' || currentPath === '/route';
+  const hideBottomNav = ['/login', '/dashboard', '/report', '/route'].includes(currentPath);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
 
   useEffect(() => {

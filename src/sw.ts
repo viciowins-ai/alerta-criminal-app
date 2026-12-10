@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { precacheAndRoute } from 'workbox-precaching';
+import { cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching';
 import { clientsClaim } from 'workbox-core';
 
 declare let self: ServiceWorkerGlobalScope;
@@ -63,6 +63,9 @@ async function syncSwBadgeFromNotifications(): Promise<void> {
 // Force the service worker to activate immediately and take control of all clients
 self.skipWaiting();
 clientsClaim();
+
+// Remove old precache buckets from previous deployments
+cleanupOutdatedCaches();
 
 // Precache resources
 precacheAndRoute(self.__WB_MANIFEST || []);

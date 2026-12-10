@@ -421,8 +421,23 @@ async function startServer() {
 
 
   if (isProduction && fs.existsSync(distPath)) {
-    app.use(express.static(distPath));
+    app.use(
+      express.static(distPath, {
+        setHeaders: (res, filePath) => {
+          const fileName = path.basename(filePath);
+          if (
+            fileName === 'index.html' ||
+            fileName === 'sw.js' ||
+            fileName === 'firebase-messaging-sw.js' ||
+            fileName === 'manifest.webmanifest'
+          ) {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          }
+        },
+      })
+    );
     app.get('*', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
       res.sendFile(path.join(distPath, 'index.html'));
     });
   } else {
