@@ -1,26 +1,75 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Map, { Source, Layer, Marker, MapRef } from 'react-map-gl/mapbox';
-import { AlertCircle, MapPin, X } from 'lucide-react';
+import {
+  AlertCircle,
+  AlertTriangle,
+  Eye,
+  Flame,
+  MapPin,
+  Siren,
+  X,
+} from 'lucide-react';
 import {
   CalculatedRoute,
   Coordinates,
   DestinationPlace,
+  NormalizedReportType,
   RiskZone,
   RouteReport,
   getReportLabel,
+  normalizeReportType,
 } from '../../utils/routeUtils';
 
-const colorStyles: Record<string, string> = {
-  roubo: 'border-red-500 text-red-400 bg-slate-950 shadow-md shadow-red-950/50',
-  suspeito:
-    'border-orange-400 text-orange-400 bg-slate-950 shadow-md shadow-orange-950/40',
-  vandalismo:
-    'border-yellow-400 text-yellow-400 bg-slate-950 shadow-md shadow-yellow-950/40',
-  zeladoria:
-    'border-cyan-400 text-cyan-400 bg-slate-950 shadow-md shadow-cyan-950/40',
-  outro:
-    'border-slate-400 text-slate-300 bg-slate-950 shadow-md shadow-black/40',
+const markerStyles: Record<
+  NormalizedReportType,
+  { border: string; pinBg: string; pointerBg: string; shadow: string }
+> = {
+  roubo: {
+    border: 'border-white',
+    pinBg: 'bg-red-600',
+    pointerBg: 'bg-red-600',
+    shadow: 'shadow-[0_0_16px_rgba(239,68,68,0.85)]',
+  },
+  suspeito: {
+    border: 'border-white',
+    pinBg: 'bg-orange-500',
+    pointerBg: 'bg-orange-500',
+    shadow: 'shadow-[0_0_16px_rgba(249,115,22,0.85)]',
+  },
+  zeladoria: {
+    border: 'border-white',
+    pinBg: 'bg-cyan-500',
+    pointerBg: 'bg-cyan-500',
+    shadow: 'shadow-[0_0_16px_rgba(6,182,212,0.85)]',
+  },
+  vandalismo: {
+    border: 'border-slate-900',
+    pinBg: 'bg-yellow-400',
+    pointerBg: 'bg-yellow-400',
+    shadow: 'shadow-[0_0_16px_rgba(234,179,8,0.85)]',
+  },
+  outro: {
+    border: 'border-white',
+    pinBg: 'bg-slate-600',
+    pointerBg: 'bg-slate-600',
+    shadow: 'shadow-[0_0_12px_rgba(148,163,184,0.7)]',
+  },
 };
+
+function getMarkerIcon(normType: NormalizedReportType) {
+  switch (normType) {
+    case 'roubo':
+      return <Siren size={15} className="text-white drop-shadow-sm" />;
+    case 'suspeito':
+      return <Eye size={15} className="text-white drop-shadow-sm" />;
+    case 'zeladoria':
+      return <AlertTriangle size={15} className="text-white drop-shadow-sm" />;
+    case 'vandalismo':
+      return <Flame size={15} className="text-slate-950 drop-shadow-sm" />;
+    default:
+      return <AlertCircle size={15} className="text-white drop-shadow-sm" />;
+  }
+}
 
 interface RouteMapViewProps {
   mapRef: React.RefObject<MapRef | null>;
@@ -85,30 +134,32 @@ export function RouteMapView({
     return reports
       .filter((r) => r.location?.lat && r.location?.lng)
       .map((report) => {
-        const colorClass = colorStyles[report.type] || colorStyles.outro;
+        const normType = normalizeReportType(report.type);
+        const style = markerStyles[normType] || markerStyles.outro;
         const reportTime = report.createdAt?.toMillis
           ? report.createdAt.toMillis()
           : now;
         const ageInHours = (now - reportTime) / (1000 * 60 * 60);
 
+        const isSelected = activeReport?.id === report.id;
         let opacityClass = 'opacity-100';
-        let scaleClass = 'hover:scale-110';
+        let scaleClass = isSelected ? 'scale-125' : 'hover:scale-110';
 
         if (ageInHours > 24) {
-          opacityClass = 'opacity-50 grayscale';
-          scaleClass = 'scale-90 hover:scale-100';
+          opacityClass = 'opacity-70 grayscale';
+          scaleClass = isSelected ? 'scale-115' : 'scale-90 hover:scale-105';
         } else if (ageInHours > 2) {
-          opacityClass = 'opacity-85';
+          opacityClass = 'opacity-95';
         }
 
-        const isSelected = activeReport?.id === report.id;
+        const isGroup = report.visibility === 'group';
 
         return (
           <Marker
             key={report.id}
             longitude={report.location!.lng}
             latitude={report.location!.lat}
-            anchor="center"
+            anchor="bottom"
             style={{ zIndex: isSelected ? 8 : 2 }}
           >
             <button
@@ -117,13 +168,25 @@ export function RouteMapView({
                 e.stopPropagation();
                 setActiveReport(isSelected ? null : report);
               }}
-              className={`w-7 h-7 rounded-full border-2 flex items-center justify-center cursor-pointer transition-transform duration-200 ${colorClass} ${scaleClass} ${opacityClass} ${
-                isSelected ? 'ring-2 ring-white scale-110' : ''
-              }`}
+              className={`flex flex-col items-center cursor-pointer transition-all duration-300 ${scaleClass} ${opacityClass}`}
               title={getReportLabel(report.type)}
               aria-label={getReportLabel(report.type)}
             >
-              <AlertCircle size={13} />
+              <div
+                className={`relative w-8 h-8 rounded-full border-2 ${style.border} ${style.pinBg} ${style.shadow} flex items-center justify-center transition-all ${
+                  isSelected ? 'ring-2 ring-white' : ''
+                }`}
+              >
+                {getMarkerIcon(normType)}
+                {isGroup && (
+                  <span className="absolute -top-1 -right-1 text-[8px] bg-slate-900 border border-slate-700 rounded-full px-0.5 leading-none">
+                    🔒
+                  </span>
+                )}
+              </div>
+              <div
+                className={`w-2 h-2 -mt-1 rotate-45 ${style.pointerBg} border-r-2 border-b-2 ${style.border}`}
+              />
             </button>
           </Marker>
         );
@@ -180,7 +243,7 @@ export function RouteMapView({
           >
             <div className="relative flex items-center justify-center">
               <div className="absolute w-10 h-10 bg-blue-500/30 rounded-full animate-ping" />
-              <div className="relative w-4 h-4 bg-blue-500 border-[2.5px] border-white rounded-full shadow-[0_0_14px_rgba(59,130,246,0.85)]" />
+              <div className="relative w-4 h-4 bg-blue-500 border-[2px] border-white rounded-full shadow-[0_0_15px_rgba(59,130,246,0.85)]" />
             </div>
           </Marker>
         )}
@@ -192,10 +255,11 @@ export function RouteMapView({
             anchor="bottom"
             style={{ zIndex: 9 }}
           >
-            <div className="flex flex-col items-center">
-              <div className="w-9 h-9 bg-slate-950 rounded-full border-2 border-red-400 shadow-[0_0_14px_rgba(248,113,113,0.7)] flex items-center justify-center">
-                <MapPin size={18} className="text-red-400" />
+            <div className="flex flex-col items-center select-none">
+              <div className="w-9 h-9 bg-red-600 border-2 border-white rounded-full shadow-[0_0_18px_rgba(239,68,68,0.85)] flex items-center justify-center text-white">
+                <MapPin size={20} className="fill-white" />
               </div>
+              <div className="w-2.5 h-2.5 -mt-1 rotate-45 bg-red-600 border-r-2 border-b-2 border-white" />
             </div>
           </Marker>
         )}

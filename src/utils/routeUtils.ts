@@ -79,8 +79,44 @@ export function getDistanceFromLatLonInKm(
   return R * c;
 }
 
+export type NormalizedReportType =
+  | 'roubo'
+  | 'suspeito'
+  | 'zeladoria'
+  | 'vandalismo'
+  | 'outro';
+
+export function normalizeReportType(type?: string): NormalizedReportType {
+  if (!type) return 'outro';
+  const t = type.toLowerCase().trim();
+  if (t === 'roubo' || t === 'furto' || t === 'assalto' || t === 'roubo/furto') {
+    return 'roubo';
+  }
+  if (
+    t === 'suspeito' ||
+    t === 'atividade_suspeita' ||
+    t === 'atitude_suspeita'
+  ) {
+    return 'suspeito';
+  }
+  if (
+    t === 'zeladoria' ||
+    t === 'risco' ||
+    t === 'alagamento' ||
+    t === 'perigo' ||
+    t === 'hazard'
+  ) {
+    return 'zeladoria';
+  }
+  if (t === 'vandalismo' || t === 'pichacao' || t === 'depredacao') {
+    return 'vandalismo';
+  }
+  return 'outro';
+}
+
 export function getReportLabel(type: string): string {
-  switch (type) {
+  const norm = normalizeReportType(type);
+  switch (norm) {
     case 'roubo':
       return i18n.t('report.types.roubo', 'Roubo/Furto');
     case 'suspeito':
@@ -323,8 +359,9 @@ export async function fetchSafeRoutes(
             else if (dist < 0.3) penalty = 10000;
             else penalty = Math.pow(10, (0.5 - dist) * 5);
 
+            const normType = normalizeReportType(report.type);
             const multiplier =
-              report.type === 'roubo' ? 5 : report.type === 'suspeito' ? 3 : 1;
+              normType === 'roubo' ? 5 : normType === 'suspeito' ? 3 : 1;
             riskScore += penalty * multiplier;
             encounteredReports.add(report.id);
           }
