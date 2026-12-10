@@ -31,7 +31,11 @@ import {
   Eye,
   Copy,
   Check,
-  ExternalLink
+  ExternalLink,
+  Navigation,
+  Maximize2,
+  Volume2,
+  Car
 } from 'lucide-react';
 import { FlagIcon } from '../components/FlagIcon';
 import { useTranslation } from 'react-i18next';
@@ -540,16 +544,78 @@ export function TutorialPage() {
               </div>
             </div>
 
-            {/* 13. Rotas Seguras */}
+            {/* 13. Rotas Seguras & Navegação Guiada */}
             <div className="bg-slate-900/50 p-3.5 sm:p-4 rounded-2xl border border-slate-700/50 flex gap-3 sm:gap-4 items-start">
               <div className="bg-indigo-500/20 p-2 rounded-lg shrink-0 mt-1">
                 <Route size={20} className="text-indigo-400" />
               </div>
               <div className="flex-1 min-w-0">
-                <h3 className="text-white font-semibold mb-1">Rotas Seguras (Desvio Inteligente)</h3>
-                <p className="text-sm text-slate-400 leading-relaxed">
-                  Vai se deslocar a pé, de bicicleta, carro ou moto? Em vez de calcular apenas o caminho mais curto, o aplicativo mapeia a <strong>Rota Mais Segura</strong>, desviando dinamicamente de ruas com histórico recente de assaltos e alertas críticos.
+                <h3 className="text-white font-semibold mb-1 flex items-center gap-2 flex-wrap">
+                  Rotas Seguras & Navegação no Mapa
+                  <span className="text-xs font-normal text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded-full border border-indigo-500/20">
+                    4 Modos • Guia 3D no App
+                  </span>
+                </h3>
+                <p className="text-sm text-slate-400 leading-relaxed mb-3">
+                  Acesse pela aba <strong>Rotas</strong> (menu inferior) ou toque em <strong>"Traçar Rota"</strong> dentro de qualquer ocorrência no Mapa. Em vez de mostrar apenas o caminho mais curto, o aplicativo prioriza o trajeto com menor exposição a alertas e guia você diretamente dentro do próprio mapa.
                 </p>
+
+                <div className="space-y-3">
+                  {/* Bloco 1: Busca & 4 Meios de Locomoção */}
+                  <div className="bg-slate-800/60 p-3.5 rounded-xl border border-slate-700/70">
+                    <h4 className="text-xs font-bold text-blue-400 mb-2 uppercase flex items-center gap-1.5">
+                      <Car size={14} />
+                      <span>1. Busca de Destino &amp; 4 Meios de Locomoção (Topo):</span>
+                    </h4>
+                    <ul className="text-sm text-slate-300 space-y-1.5 list-disc pl-4">
+                      <li><strong>Campo "Para onde vamos?":</strong> Digite o endereço desejado com autocompletar inteligente e toque no botão <strong>✕</strong> para limpar a busca rapidamente.</li>
+                      <li><strong>Seletor Carro · Moto · Bike · A pé:</strong> Logo abaixo da busca, escolha como você vai se deslocar. O app adapta o traçado (vias viárias, ritmo urbano de moto, ciclovias ou vias de pedestres), o tempo estimado, o zoom da câmera e a sensibilidade de recálculo.</li>
+                    </ul>
+                  </div>
+
+                  {/* Bloco 2: Comparação de Rotas, Risco & Minimizar */}
+                  <div className="bg-slate-800/60 p-3.5 rounded-xl border border-slate-700/70">
+                    <h4 className="text-xs font-bold text-emerald-400 mb-2 uppercase flex items-center gap-1.5">
+                      <ShieldCheck size={14} />
+                      <span>2. Comparação de Rotas, Níveis de Risco &amp; Painel Flexível:</span>
+                    </h4>
+                    <ul className="text-sm text-slate-300 space-y-1.5 list-disc pl-4 mb-3">
+                      <li><strong>Cartões Comparativos:</strong> Alterne entre <strong>Rota Segura</strong> (verde), <strong>Alternativa 2</strong> (laranja) e <strong>Alternativa 3</strong> (azul) para comparar tempo, distância e quantidade de alertas próximos em cada trajeto.</li>
+                      <li><strong>Botão "Minimizar para ver mapa" / "Ver opções de rota":</strong> Recolhe o painel inferior para liberar mais de 75% da tela e deixar você explorar o mapa com conforto sem perder o botão rápido <strong>Navegar</strong>.</li>
+                    </ul>
+                    <div className="p-2.5 bg-amber-950/30 border border-amber-500/30 rounded-lg text-xs text-amber-100/90 leading-relaxed">
+                      <strong className="text-amber-300 block mb-0.5">💡 Por que a "Rota Segura" pode exibir "Risco moderado"?</strong>
+                      <em>Rota Segura</em> identifica o trajeto menos arriscado entre as alternativas encontradas. Se ainda existirem de <strong>1 a 3 alertas inevitáveis</strong> próximos às vias do caminho, o indicador mostra <strong>Risco moderado</strong> (em vez de <strong>Baixo risco</strong> para 0 alertas ou <strong>Risco elevado</strong> para 4+ alertas) para manter total transparência com você.
+                    </div>
+                  </div>
+
+                  {/* Bloco 3: Navegação 3D Passo a Passo dentro do App */}
+                  <div className="bg-slate-800/60 p-3.5 rounded-xl border border-slate-700/70">
+                    <h4 className="text-xs font-bold text-indigo-400 mb-2 uppercase flex items-center gap-1.5">
+                      <Navigation size={14} />
+                      <span>3. Navegação 3D Passo a Passo no Próprio App:</span>
+                    </h4>
+                    <ul className="text-sm text-slate-300 space-y-1.5 list-disc pl-4">
+                      <li><strong>Botão "Iniciar Navegação":</strong> Ativa o guia em tempo real dentro do próprio Alerta Criminal, inclinando o mapa em perspectiva 3D acompanhando o sentido do seu deslocamento.</li>
+                      <li><strong>Banner Superior de Manobra &amp; Voz (<Volume2 size={12} className="inline mx-0.5 text-blue-400" />):</strong> Exibe distância até a próxima curva, ícone direcional, rua atual e botão para ativar ou silenciar a <strong>orientação por voz em português</strong>.</li>
+                      <li><strong>Avisos de Risco ao Vivo &amp; Recálculo Automático:</strong> Ao se aproximar (cerca de 250 m) de uma ocorrência à frente, um cartão amarelo alerta sobre o perigo em tempo real. Se você sair do trajeto, a rota é recalculada automaticamente.</li>
+                      <li><strong>Barra Inferior Ativa:</strong> Mostra tempo restante, distância, horário previsto de chegada, nível de risco e o botão <strong>Encerrar</strong> (ou <strong>Concluir</strong> em verde ao chegar ao destino).</li>
+                    </ul>
+                  </div>
+
+                  {/* Bloco 4: Botões do Mapa & Pinos Padronizados */}
+                  <div className="bg-slate-800/60 p-3.5 rounded-xl border border-slate-700/70">
+                    <h4 className="text-xs font-bold text-cyan-400 mb-2 uppercase flex items-center gap-1.5">
+                      <Maximize2 size={14} />
+                      <span>4. Botões Flutuantes do Mapa &amp; Pinos Padronizados:</span>
+                    </h4>
+                    <ul className="text-sm text-slate-300 space-y-1.5 list-disc pl-4">
+                      <li><strong>Canto Inferior Esquerdo — "Enquadrar" / "Visão geral":</strong> Ajusta a câmera para mostrar o trajeto inteiro da origem até o destino em um toque.</li>
+                      <li><strong>Canto Inferior Direito — Pânico (🌙), S.O.S (🚨) e Mira GPS (🎯):</strong> Mantêm o mesmo tamanho e funções do Mapa principal. Se você arrastar o mapa durante a navegação, o botão <strong>Mira GPS</strong> pulsa com borda azul para permitir <strong>Recentrar</strong> imediatamente.</li>
+                      <li><strong>Pinos Idênticos ao Mapa Principal:</strong> Seguem exatamente as mesmas cores por categoria e a regra de 24 horas (vivos se recentes, cinza se históricos). Toque em qualquer pino no caminho para ler o resumo da ocorrência sem perder a rota.</li>
+                    </ul>
+                  </div>
+                </div>
               </div>
             </div>
 

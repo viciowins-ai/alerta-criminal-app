@@ -44,6 +44,17 @@ export function ProfilePage() {
   const currentLangCode = i18n.language || 'pt';
   const currentLangObj = SUPPORTED_LANGUAGES.find(l => currentLangCode.startsWith(l.code)) || SUPPORTED_LANGUAGES[0];
 
+  const howToUsePaths: Record<string, string> = {
+    pt: '/como-usar',
+    en: '/en/how-to-use',
+    es: '/es/como-usar',
+    fr: '/fr/comment-utiliser',
+    it: '/it/come-usare',
+    hi: '/hi/kaise-upyog-kare',
+    ar: '/ar/kayfiat-alastikhdam',
+  };
+  const howToUsePath = howToUsePaths[currentLangObj.code] || '/como-usar';
+
   const menuItems = [
     { 
       icon: <Globe className="text-blue-400" />, 
@@ -56,7 +67,7 @@ export function ProfilePage() {
         </span>
       )
     },
-    { icon: <BookOpen className="text-blue-500" />, label: t('profile.howToUse', 'Como Usar o App'), path: '/como-usar' },
+    { icon: <BookOpen className="text-blue-500" />, label: t('profile.howToUse', 'Como Usar o App'), customClick: () => navigate(howToUsePath, { state: { from: '/profile' } }) },
     { icon: <BookOpen className="text-yellow-500" />, label: t('help.visualTutorial', 'Tutorial Visual (Botões e Mapa)'), path: '/tutorial' },
     { icon: <Star className="text-yellow-400 fill-yellow-400" />, label: t('profile.feedback', 'Avaliar Aplicativo'), path: '/help/feedback' },
     { icon: <Users className="text-indigo-500" />, label: t('profile.groups', 'Grupos Privados'), path: '/groups' },

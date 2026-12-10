@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, ChevronDown, Copy, Check, ExternalLink } from "lucide-react";
 import { Helmet } from "react-helmet-async";
 import { useTranslation } from "react-i18next";
@@ -17,9 +17,12 @@ const TUTORIAL_LANGUAGES = [
 
 export function ComoUsarPage({ lang = "pt" }: { lang?: string }) {
   const { t, i18n } = useTranslation();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const returnPath = (location.state as { from?: string } | null)?.from;
 
   const handleCopyLink = async (text: string) => {
     try {
@@ -140,14 +143,17 @@ export function ComoUsarPage({ lang = "pt" }: { lang?: string }) {
 
       <header className="sticky top-0 z-50 bg-slate-900/90 backdrop-blur-md border-b border-slate-800">
         <div className="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
-          <Link
-            to="/"
-            className="flex items-center gap-2 text-slate-400 hover:text-white transition-colors"
+          <button
+            type="button"
+            onClick={() => navigate(returnPath || "/")}
+            className="flex items-center gap-2 text-slate-400 hover:text-white transition-colors cursor-pointer"
           >
-            <ArrowLeft className="w-5 h-5" />
-            <span className="font-medium hidden sm:inline">{t("tutorial.back")}</span>
+            <ArrowLeft className="w-5 h-5 rtl:rotate-180" />
+            <span className="font-medium hidden sm:inline">
+              {returnPath ? t("common.back", "Voltar") : t("tutorial.back")}
+            </span>
             <span className="font-medium sm:hidden">{t("common.back", "Voltar")}</span>
-          </Link>
+          </button>
           <div className="flex items-center gap-3">
             {/* Desktop / Tela Larga (>= 640px): Todos os 7 idiomas visíveis lado a lado sem corte */}
             <div className="hidden sm:flex items-center gap-1 bg-slate-800/80 p-1 rounded-xl border border-slate-700 text-xs">
@@ -155,6 +161,7 @@ export function ComoUsarPage({ lang = "pt" }: { lang?: string }) {
                 <Link
                   key={l.code}
                   to={l.path}
+                  state={location.state}
                   className={`px-2 py-1 rounded-lg font-bold transition-all flex items-center gap-1.5 shrink-0 ${
                     lang === l.code
                       ? "bg-blue-600 text-white shadow"
@@ -198,6 +205,7 @@ export function ComoUsarPage({ lang = "pt" }: { lang?: string }) {
                       <Link
                         key={l.code}
                         to={l.path}
+                        state={location.state}
                         onClick={() => setIsDropdownOpen(false)}
                         className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs transition-colors ${
                           lang === l.code
@@ -579,9 +587,50 @@ export function ComoUsarPage({ lang = "pt" }: { lang?: string }) {
               {t("tutorial.routesTitle")}
             </h2>
             <p
-              className="text-slate-400 leading-relaxed mb-4"
+              className="text-slate-400 leading-relaxed mb-6"
               dangerouslySetInnerHTML={{ __html: t("tutorial.routesDesc") }}
             />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+              <div className="bg-slate-800/70 p-4 rounded-2xl border border-slate-700/80 flex flex-col gap-2">
+                <div className="flex items-center gap-2 text-blue-400 font-bold text-sm">
+                  <span>🚗</span>
+                  <span>{t("tutorial.routesModesCardTitle")}</span>
+                </div>
+                <p className="text-slate-400 text-[11px] leading-relaxed">
+                  {t("tutorial.routesModesCardDesc")}
+                </p>
+              </div>
+
+              <div className="bg-slate-800/70 p-4 rounded-2xl border border-slate-700/80 flex flex-col gap-2">
+                <div className="flex items-center gap-2 text-amber-400 font-bold text-sm">
+                  <span>🛡️</span>
+                  <span>{t("tutorial.routesRiskCardTitle")}</span>
+                </div>
+                <p className="text-slate-400 text-[11px] leading-relaxed">
+                  {t("tutorial.routesRiskCardDesc")}
+                </p>
+              </div>
+
+              <div className="bg-slate-800/70 p-4 rounded-2xl border border-slate-700/80 flex flex-col gap-2">
+                <div className="flex items-center gap-2 text-emerald-400 font-bold text-sm">
+                  <span>🧭</span>
+                  <span>{t("tutorial.routesTurnByTurnCardTitle")}</span>
+                </div>
+                <p className="text-slate-400 text-[11px] leading-relaxed">
+                  {t("tutorial.routesTurnByTurnCardDesc")}
+                </p>
+              </div>
+
+              <div className="bg-slate-800/70 p-4 rounded-2xl border border-slate-700/80 flex flex-col gap-2">
+                <div className="flex items-center gap-2 text-cyan-400 font-bold text-sm">
+                  <span>📍</span>
+                  <span>{t("tutorial.routesControlsCardTitle")}</span>
+                </div>
+                <p className="text-slate-400 text-[11px] leading-relaxed">
+                  {t("tutorial.routesControlsCardDesc")}
+                </p>
+              </div>
+            </div>
           </section>
 
           <section className="bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-xl">
