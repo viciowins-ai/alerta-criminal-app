@@ -9,10 +9,14 @@ interface MapStatusBadgesProps {
   showFilteredList: boolean;
   hasSelectedLocation: boolean;
   filteredReports: any[];
+  selectedSearchPlace: { center: [number, number]; text: string; place_name: string } | null;
+  guideInfo: { distanceMeters: number; durationSeconds?: number; isDirectFallback?: boolean } | null;
   onFocusFilteredReports: () => void;
   onDisableHeatmap: () => void;
   onCloseFilteredList: () => void;
   onSelectFilteredReport: (report: any) => void;
+  onClearSearchPlace: () => void;
+  onNavigateSearchPlace: (destination: string) => void;
   getLabel: (type: string) => string;
 }
 
@@ -23,10 +27,14 @@ export function MapStatusBadges({
   showFilteredList,
   hasSelectedLocation,
   filteredReports,
+  selectedSearchPlace,
+  guideInfo,
   onFocusFilteredReports,
   onDisableHeatmap,
   onCloseFilteredList,
   onSelectFilteredReport,
+  onClearSearchPlace,
+  onNavigateSearchPlace,
   getLabel,
 }: MapStatusBadgesProps) {
   const { t } = useTranslation();
@@ -152,6 +160,65 @@ export function MapStatusBadges({
               </button>
             ))}
           </div>
+        </div>
+      )}
+      {selectedSearchPlace && !hasSelectedLocation && !(showFilteredList && filteredReports.length > 1) && (
+        <div className="absolute bottom-[calc(5.75rem+env(safe-area-inset-bottom))] left-3.5 right-20 max-w-sm z-30 bg-slate-950/95 backdrop-blur-xl border border-sky-500/40 rounded-2xl p-3.5 shadow-2xl shadow-black/60 animate-fade-in">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-sky-400 animate-pulse shrink-0" />
+                <span className="text-[10px] font-bold uppercase tracking-wider text-sky-400">
+                  {t('map.guideLineTitle', 'Linha guia até o local')}
+                </span>
+              </div>
+              <p className="text-sm font-bold text-white leading-snug break-words mt-0.5">
+                {selectedSearchPlace.text}
+              </p>
+              {guideInfo ? (
+                <p className="text-xs text-slate-300 mt-1 flex items-center gap-1.5 flex-wrap">
+                  <span className="font-semibold text-sky-300">
+                    {guideInfo.distanceMeters < 1000
+                      ? `${Math.round(guideInfo.distanceMeters)} m`
+                      : `${(guideInfo.distanceMeters / 1000).toFixed(1)} km`}
+                  </span>
+                  {typeof guideInfo.durationSeconds === 'number' && guideInfo.durationSeconds > 0 && (
+                    <>
+                      <span className="text-slate-600">•</span>
+                      <span>
+                        ~{Math.max(1, Math.round(guideInfo.durationSeconds / 60))} min
+                      </span>
+                    </>
+                  )}
+                  {guideInfo.isDirectFallback && (
+                    <span className="text-[11px] text-slate-400">(linha direta)</span>
+                  )}
+                </p>
+              ) : (
+                <p className="text-xs text-slate-400 mt-1 line-clamp-2">
+                  {selectedSearchPlace.place_name}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={onClearSearchPlace}
+              className="text-slate-400 hover:text-white p-1.5 -mr-1 -mt-1 rounded-lg hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
+              title={t('map.clearGuide', 'Limpar linha guia')}
+              aria-label={t('map.clearGuide', 'Limpar linha guia')}
+            >
+              <X size={15} />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onNavigateSearchPlace(selectedSearchPlace.place_name || selectedSearchPlace.text)}
+            className="mt-2.5 w-full h-9 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-[0.98] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all shadow-lg shadow-blue-950/50 cursor-pointer"
+          >
+            <Navigation size={14} />
+            <span>{t('map.openSafeRoute', 'Traçar Rota Segura')}</span>
+          </button>
         </div>
       )}
     </>

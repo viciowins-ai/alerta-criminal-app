@@ -81,6 +81,7 @@ interface MapLayersOverlayProps {
   selectedLocation: any | null;
   highlightedReportIds: string[];
   selectedSearchPlace: { center: [number, number]; text: string; place_name: string } | null;
+  guideRouteCoordinates?: [number, number][] | null;
   activePatrols: any[];
   onMarkerClick: (report: any) => void;
   onClearSearchPlace: () => void;
@@ -96,12 +97,30 @@ export function MapLayersOverlay({
   selectedLocation,
   highlightedReportIds,
   selectedSearchPlace,
+  guideRouteCoordinates,
   activePatrols,
   onMarkerClick,
   onClearSearchPlace,
   getLabel,
 }: MapLayersOverlayProps) {
   const { t } = useTranslation();
+
+  const guideLineGeoJson = React.useMemo(() => {
+    if (!guideRouteCoordinates || guideRouteCoordinates.length < 2) return null;
+    return {
+      type: 'FeatureCollection' as const,
+      features: [
+        {
+          type: 'Feature' as const,
+          properties: {},
+          geometry: {
+            type: 'LineString' as const,
+            coordinates: guideRouteCoordinates,
+          },
+        },
+      ],
+    };
+  }, [guideRouteCoordinates]);
 
   const markers = React.useMemo(() => {
     const now = new Date().getTime();
@@ -228,6 +247,33 @@ export function MapLayersOverlay({
                 18, 120,
               ],
               'heatmap-opacity': 0.88,
+            }}
+          />
+        </Source>
+      )}
+
+      {isMapLoaded && guideLineGeoJson && (
+        <Source id="map-guide-line-source" type="geojson" data={guideLineGeoJson}>
+          <Layer
+            id="map-guide-line-glow"
+            type="line"
+            layout={{ 'line-join': 'round', 'line-cap': 'round' }}
+            paint={{
+              'line-color': '#38bdf8',
+              'line-width': 9,
+              'line-opacity': 0.28,
+              'line-blur': 3,
+            }}
+          />
+          <Layer
+            id="map-guide-line-dash"
+            type="line"
+            layout={{ 'line-join': 'round', 'line-cap': 'round' }}
+            paint={{
+              'line-color': '#38bdf8',
+              'line-width': 4.5,
+              'line-dasharray': [2.2, 1.4],
+              'line-opacity': 0.95,
             }}
           />
         </Source>

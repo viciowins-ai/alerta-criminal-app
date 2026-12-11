@@ -17,6 +17,7 @@ import { PanicModeOverlay } from '../components/PanicModeOverlay';
 import { GuardianModeOverlay } from '../components/GuardianModeOverlay';
 import { useAudioRecorder } from '../hooks/useAudioRecorder';
 import { getDefaultCoordinates, safeWatchPosition, safeGetCurrentPosition, safeClearWatch } from '../utils/geoUtils';
+import { getDistanceFromLatLonInKm } from '../utils/routeUtils';
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN || '';
 
@@ -38,6 +39,13 @@ export function MapPage() {
     text: string;
     place_name: string;
   } | null>(null);
+  const [guideRoute, setGuideRoute] = useState<{
+    coordinates: [number, number][];
+    distanceMeters: number;
+    durationSeconds?: number;
+    isDirectFallback?: boolean;
+  } | null>(null);
+  const lastGuideOriginRef = useRef<{ lat: number; lng: number; placeKey: string } | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const [activeFilter, setActiveFilter] = useState<string | null>(null);
@@ -526,13 +534,101 @@ export function MapPage() {
     }, 350);
   };
 
+  // Build guide line from user's GPS position to the searched place
+  useEffect(() => {
+    if (!selectedSearchPlace || !userLocation) {
+      setGuideRoute(null);
+      lastGuideOriginRef.current = null;
+      return;
+    }
+
+    const [destLng, destLat] = selectedSearchPlace.center;
+    const placeKey = `${destLng.toFixed(6)},${destLat.toFixed(6)}`;
+    const prev = lastGuideOriginRef.current;
+
+    if (prev && prev.placeKey === placeKey) {
+      const movedKm = getDistanceFromLatLonInKm(prev.lat, prev.lng, userLocation.lat, userLocation.lng);
+      if (movedKm < 0.04) {
+        return;
+      }
+    }
+
+    lastGuideOriginRef.current = { lat: userLocation.lat, lng: userLocation.lng, placeKey };
+    const directMeters =
+      getDistanceFromLatLonInKm(userLocation.lat, userLocation.lng, destLat, destLng) * 1000;
+
+    setGuideRoute((current) => {
+      if (current && !current.isDirectFallback && prev?.placeKey === placeKey) {
+        return current;
+      }
+      return {
+        coordinates: [
+          [userLocation.lng, userLocation.lat],
+          [destLng, destLat],
+        ],
+        distanceMeters: directMeters,
+        isDirectFallback: true,
+      };
+    });
+
+    if (!MAPBOX_TOKEN) return;
+
+    const controller = new AbortController();
+    fetch(
+      `https://api.mapbox.com/directions/v5/mapbox/driving/${userLocation.lng},${userLocation.lat};${destLng},${destLat}?geometries=geojson&overview=full&access_token=${MAPBOX_TOKEN}`,
+      { signal: controller.signal }
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const route = data?.routes?.[0];
+        if (route?.geometry?.coordinates?.length >= 2) {
+          setGuideRoute({
+            coordinates: route.geometry.coordinates,
+            distanceMeters: typeof route.distance === 'number' ? route.distance : directMeters,
+            durationSeconds: typeof route.duration === 'number' ? route.duration : undefined,
+            isDirectFallback: false,
+          });
+        }
+      })
+      .catch(() => {
+        // Keep direct dashed guide line fallback when offline or aborted
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [selectedSearchPlace, userLocation]);
+
   const handleSelectPlace = (place: any) => {
     setSelectedSearchPlace(place);
+    setSelectedLocation(null);
+    setShowFilteredList(false);
     setSearchQuery(place.text || (place.place_name ? place.place_name.split(',')[0] : ''));
     setSearchResults([]);
     setShowSearchDropdown(false);
     searchInputRef.current?.blur();
     if (mapRef.current) {
+      if (userLocation) {
+        const minLng = Math.min(userLocation.lng, place.center[0]);
+        const maxLng = Math.max(userLocation.lng, place.center[0]);
+        const minLat = Math.min(userLocation.lat, place.center[1]);
+        const maxLat = Math.max(userLocation.lat, place.center[1]);
+        if (Math.abs(maxLng - minLng) > 0.0006 || Math.abs(maxLat - minLat) > 0.0006) {
+          mapRef.current.fitBounds(
+            [
+              [minLng, minLat],
+              [maxLng, maxLat],
+            ],
+            {
+              padding: { top: 115, bottom: 185, left: 55, right: 80 },
+              maxZoom: 16.5,
+              duration: 1500,
+              essential: true,
+            }
+          );
+          return;
+        }
+      }
       mapRef.current.flyTo({
         center: place.center,
         zoom: 16.5,
@@ -791,10 +887,16 @@ export function MapPage() {
         showFilteredList={showFilteredList}
         hasSelectedLocation={Boolean(selectedLocation)}
         filteredReports={filteredReports}
+        selectedSearchPlace={selectedSearchPlace}
+        guideInfo={guideRoute}
         onFocusFilteredReports={handleFocusFilteredReports}
         onDisableHeatmap={() => setShowHeatmap(false)}
         onCloseFilteredList={() => setShowFilteredList(false)}
         onSelectFilteredReport={handleMarkerClick}
+        onClearSearchPlace={() => setSelectedSearchPlace(null)}
+        onNavigateSearchPlace={(destination) =>
+          navigate(`/route?destination=${encodeURIComponent(destination)}`)
+        }
         getLabel={getLabel}
       />
 
@@ -823,6 +925,7 @@ export function MapPage() {
           selectedLocation={selectedLocation}
           highlightedReportIds={highlightedReportIds}
           selectedSearchPlace={selectedSearchPlace}
+          guideRouteCoordinates={guideRoute?.coordinates || null}
           activePatrols={activePatrols}
           onMarkerClick={handleMarkerClick}
           onClearSearchPlace={() => setSelectedSearchPlace(null)}

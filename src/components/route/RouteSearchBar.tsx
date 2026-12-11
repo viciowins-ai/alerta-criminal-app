@@ -118,14 +118,14 @@ export function RouteSearchBar({
                   inputRef.current?.blur();
                   onSelectResult(result);
                 }}
-                className="w-full text-left px-3.5 py-2.5 min-h-[44px] hover:bg-slate-800/80 active:bg-slate-800 transition-colors flex items-center gap-3 cursor-pointer"
+                className="w-full text-left px-3.5 py-2.5 min-h-[44px] hover:bg-slate-800/80 active:bg-slate-800 transition-colors flex items-start gap-3 cursor-pointer"
               >
-                <Search size={15} className="text-blue-400 shrink-0" />
+                <Search size={15} className="text-blue-400 shrink-0 mt-1" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-white truncate">
+                  <p className="text-sm font-semibold text-white leading-snug break-words">
                     {result.text}
                   </p>
-                  <p className="text-xs text-slate-400 truncate">
+                  <p className="text-xs text-slate-400 leading-relaxed mt-0.5 break-words">
                     {result.place_name}
                   </p>
                 </div>
