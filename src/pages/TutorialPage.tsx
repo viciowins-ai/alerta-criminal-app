@@ -34,7 +34,9 @@ import {
   Navigation,
   Maximize2,
   Volume2,
-  Car
+  Car,
+  RefreshCw,
+  Bell
 } from 'lucide-react';
 import { FlagIcon } from '../components/FlagIcon';
 import { useTranslation } from 'react-i18next';
@@ -115,10 +117,26 @@ export function TutorialPage() {
                 
                 <h4 className="text-xs font-bold text-slate-300 mb-2 uppercase">Controles no Topo do Mapa:</h4>
                 <ul className="text-sm text-slate-400 space-y-2 mb-3">
-                  <li><strong>Busca de Endereço (🔍):</strong> Digite qualquer rua, bairro ou ponto de interesse para navegar rapidamente pelo mapa com autocompletar inteligente.</li>
+                  <li><strong>Busca de Endereço em Largura Total (🔍):</strong> Digite qualquer rua, bairro ou terminal. As sugestões abrem ocupando toda a largura superior com quebra de linha para leitura completa sem cortes.</li>
+                  <li><strong>Linha Guia Azul Tracejada:</strong> Ao selecionar um destino da busca, o mapa traça uma linha azul tracejada ligando seu GPS ao local, enquadra os dois pontos na tela e abre um cartão inferior com distância, tempo estimado, botão <code className="bg-slate-900 px-1.5 py-0.5 rounded text-sky-300 text-xs font-mono font-bold">Traçar Rota Segura</code> e botão <strong>✕</strong> para limpar.</li>
                   <li><strong>Seletor de Idiomas ([🇧🇷] PT):</strong> Toque no botão com a bandeira e sigla ao lado da busca para alternar o idioma do aplicativo instantaneamente com bandeiras em alta definição.</li>
                   <li><strong>Filtro (Funil) &amp; Enquadramento:</strong> Filtre as ocorrências por tipo (Roubos, Suspeitos, Zeladoria, Vandalismo), ative o <strong>Mapa de Calor</strong> e toque no <strong>botão flutuante</strong> de alertas (ex: <code className="bg-slate-900 px-1.5 py-0.5 rounded text-blue-300 text-xs font-mono font-bold">🔴 2 alertas exibidos • Ver no mapa 📍</code>) para centralizar e focar todos os alertas na tela instantaneamente com radar luminoso.</li>
                 </ul>
+
+                <div className="bg-slate-800/70 p-3 rounded-xl border border-sky-500/30 text-xs text-slate-300 space-y-2 mb-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="inline-flex items-center gap-1.5 font-bold text-sky-400 uppercase tracking-wider text-[11px]">
+                      <span className="w-2 h-2 rounded-full bg-sky-400 animate-pulse" />
+                      Prévia do Cartão da Linha Guia
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-blue-600 text-white font-bold text-[10px]">
+                      Traçar Rota Segura
+                    </span>
+                  </div>
+                  <p className="text-slate-400 text-[11px] leading-relaxed">
+                    Ideal para ter noção imediata da direção e distância até um endereço pesquisado antes mesmo de abrir o navegador de rotas.
+                  </p>
+                </div>
 
                 <h4 className="text-xs font-bold text-slate-300 mb-2 uppercase">Botões Flutuantes de Ação (Direita):</h4>
                 <ul className="text-sm text-slate-400 space-y-2">
@@ -552,11 +570,11 @@ export function TutorialPage() {
                 <h3 className="text-white font-semibold mb-1 flex items-center gap-2 flex-wrap">
                   Rotas Seguras & Navegação no Mapa
                   <span className="text-xs font-normal text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded-full border border-indigo-500/20">
-                    4 Modos • Guia 3D no App
+                    Tela Cheia • 4 Modos • Guia 3D no App
                   </span>
                 </h3>
                 <p className="text-sm text-slate-400 leading-relaxed mb-3">
-                  Acesse pela aba <strong>Rotas</strong> (menu inferior) ou toque em <strong>"Traçar Rota"</strong> dentro de qualquer ocorrência no Mapa. Em vez de mostrar apenas o caminho mais curto, o aplicativo prioriza o trajeto com menor exposição a alertas e guia você diretamente dentro do próprio mapa.
+                  Acesse pela aba <strong>Rotas</strong> (menu inferior) ou toque em <strong>"Traçar Rota Segura"</strong> (na Linha Guia do mapa ou dentro de qualquer ocorrência). Ao entrar em Rotas, a <strong>barra inferior desaparece automaticamente</strong> para ampliar a visão do mapa — toque na seta <strong>←</strong> no topo quando quiser voltar. O aplicativo prioriza o trajeto com menor exposição a alertas e guia você dentro do próprio mapa.
                 </p>
 
                 <div className="space-y-3">
@@ -609,6 +627,7 @@ export function TutorialPage() {
                       <span>4. Botões Flutuantes do Mapa &amp; Pinos Padronizados:</span>
                     </h4>
                     <ul className="text-sm text-slate-300 space-y-1.5 list-disc pl-4">
+                      <li><strong>Tela Cheia Automática (Sem Barra Inferior):</strong> O menu inferior oculta sozinho ao abrir Rotas Seguras para dar mais área útil ao mapa. Para sair da tela de rotas, basta tocar na seta <strong>←</strong> no canto superior esquerdo.</li>
                       <li><strong>Canto Inferior Esquerdo — "Enquadrar" / "Visão geral":</strong> Ajusta a câmera para mostrar o trajeto inteiro da origem até o destino em um toque.</li>
                       <li><strong>Canto Inferior Direito — Pânico (🌙), S.O.S (🚨) e Mira GPS (🎯):</strong> Mantêm o mesmo tamanho e funções do Mapa principal. Se você arrastar o mapa durante a navegação, o botão <strong>Mira GPS</strong> pulsa com borda azul para permitir <strong>Recentrar</strong> imediatamente.</li>
                       <li><strong>Pinos Idênticos ao Mapa Principal:</strong> Seguem exatamente as mesmas cores por categoria e a regra de 24 horas (vivos se recentes, cinza se históricos). Toque em qualquer pino no caminho para ler o resumo da ocorrência sem perder a rota.</li>
@@ -729,6 +748,52 @@ export function TutorialPage() {
                 <li>Na barra de endereços (ao lado da estrela/link), clique no ícone de <strong>instalação (computador com seta para baixo)</strong>.</li>
                 <li>Clique em Instalar. O app abrirá em uma janela nativa independente.</li>
               </ol>
+            </div>
+          </div>
+        </div>
+
+        {/* Bloco de Atualização, Cache & Notificações no Ícone */}
+        <div className="bg-slate-800 rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-slate-700">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="p-3 bg-indigo-500/20 text-indigo-400 rounded-xl">
+              <RefreshCw size={24} />
+            </div>
+            <h2 className="text-xl font-bold text-white">Atualização do App &amp; Notificações no Ícone</h2>
+          </div>
+          <p className="text-slate-300 text-sm mb-5 leading-relaxed">
+            Mantenha o aplicativo sempre na versão mais recente e receba indicadores visuais no ícone do celular quando chegarem novos alertas.
+          </p>
+
+          <div className="space-y-4">
+            <div className="bg-slate-900/50 p-3.5 sm:p-4 rounded-2xl border border-slate-700/50 flex gap-3 sm:gap-4 items-start">
+              <div className="bg-blue-500/20 p-2 rounded-lg shrink-0 mt-1">
+                <RefreshCw size={18} className="text-blue-400" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-white font-semibold mb-1 flex items-center gap-2 flex-wrap">
+                  Limpar Cache e Atualizar App
+                  <span className="text-[11px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                    Sem perder o login
+                  </span>
+                </h3>
+                <ul className="text-sm text-slate-400 space-y-1.5 list-disc pl-4">
+                  <li><strong>Banner Automático:</strong> Quando uma nova versão estiver pronta, toque em <code className="bg-slate-950 px-1.5 py-0.5 rounded text-blue-300 text-xs font-mono font-bold">Limpar Cache e Atualizar</code> no aviso superior.</li>
+                  <li><strong>Atualização Manual:</strong> Acesse <strong>Perfil &gt; Configurações &gt; Limpar Cache e Atualizar App</strong> para limpar caches antigos do navegador e carregar os recursos novos imediatamente, mantendo sua conta conectada.</li>
+                </ul>
+              </div>
+            </div>
+
+            <div className="bg-slate-900/50 p-3.5 sm:p-4 rounded-2xl border border-slate-700/50 flex gap-3 sm:gap-4 items-start">
+              <div className="bg-amber-500/20 p-2 rounded-lg shrink-0 mt-1">
+                <Bell size={18} className="text-amber-400" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-white font-semibold mb-1">Notificações Push &amp; Ponto/Badge no Ícone</h3>
+                <ul className="text-sm text-slate-400 space-y-1.5 list-disc pl-4">
+                  <li><strong>Sincronização Automática:</strong> Quando o app estiver <strong>instalado na tela inicial (PWA)</strong> e receber alertas ou avisos, o sistema exibe o ponto ou contador numérico no ícone e limpa automaticamente ao abrir o aplicativo.</li>
+                  <li><strong>Configuração no Android:</strong> Caso o ponto não apareça na tela inicial, abra <em>Configurações do celular &gt; Notificações</em>, ative <strong>Pontos nos ícones dos apps</strong> e confirme se as notificações do Alerta Criminal e do Chrome estão permitidas.</li>
+                </ul>
+              </div>
             </div>
           </div>
         </div>

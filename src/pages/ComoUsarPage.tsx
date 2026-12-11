@@ -264,6 +264,33 @@ export function ComoUsarPage({ lang = "pt" }: { lang?: string }) {
               className="text-slate-400 leading-relaxed mb-4"
               dangerouslySetInnerHTML={{ __html: t("tutorial.mapDesc") }}
             />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4 text-xs">
+              <div className="bg-slate-800/70 p-4 rounded-2xl border border-slate-700/80 flex flex-col gap-2">
+                <div className="flex items-center gap-2 text-blue-400 font-bold text-sm">
+                  <span>🔍</span>
+                  <span>{t("tutorial.mapSearchCardTitle")}</span>
+                </div>
+                <p className="text-slate-400 text-[11px] leading-relaxed">
+                  {t("tutorial.mapSearchCardDesc")}
+                </p>
+              </div>
+
+              <div className="bg-slate-800/70 p-4 rounded-2xl border border-slate-700/80 flex flex-col gap-2.5">
+                <div className="flex items-center gap-2 text-sky-400 font-bold text-sm">
+                  <span>🧭</span>
+                  <span>{t("tutorial.mapGuideCardTitle")}</span>
+                </div>
+                <div className="inline-flex items-center gap-2 bg-slate-950/90 border border-sky-500/40 px-2.5 py-1 rounded-full w-fit text-[10px] text-sky-300 font-semibold">
+                  <span className="w-2 h-2 rounded-full bg-sky-400 animate-pulse" />
+                  <span>{t("map.guideLineTitle", "Linha guia até o local")}</span>
+                  <span className="text-slate-500">•</span>
+                  <span className="text-white">{t("map.openSafeRoute", "Traçar Rota Segura")}</span>
+                </div>
+                <p className="text-slate-400 text-[11px] leading-relaxed">
+                  {t("tutorial.mapGuideCardDesc")}
+                </p>
+              </div>
+            </div>
           </section>
 
           <section className="bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-xl">
@@ -670,6 +697,33 @@ export function ComoUsarPage({ lang = "pt" }: { lang?: string }) {
                 dangerouslySetInnerHTML={{ __html: t("tutorial.installIos") }}
               />
             </ul>
+          </section>
+
+          <section className="bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-xl">
+            <h2 className="text-2xl font-bold text-white mb-4 flex items-center gap-3">
+              {t("tutorial.updateSectionTitle")}
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+              <div className="bg-slate-800/70 p-4 rounded-2xl border border-slate-700/80 flex flex-col gap-2">
+                <div className="flex items-center gap-2 text-blue-400 font-bold text-sm">
+                  <span>🔄</span>
+                  <span>{t("tutorial.updateCacheCardTitle")}</span>
+                </div>
+                <p className="text-slate-400 text-[11px] leading-relaxed">
+                  {t("tutorial.updateCacheCardDesc")}
+                </p>
+              </div>
+
+              <div className="bg-slate-800/70 p-4 rounded-2xl border border-slate-700/80 flex flex-col gap-2">
+                <div className="flex items-center gap-2 text-amber-400 font-bold text-sm">
+                  <span>🔔</span>
+                  <span>{t("tutorial.badgeCardTitle")}</span>
+                </div>
+                <p className="text-slate-400 text-[11px] leading-relaxed">
+                  {t("tutorial.badgeCardDesc")}
+                </p>
+              </div>
+            </div>
           </section>
 
           <section className="bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-xl">
